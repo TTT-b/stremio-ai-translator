@@ -85,7 +85,7 @@ select it again. The "My subtitles" list labels timing as **exact**, **by speech
 - **Main screen:**
   - what is translating now, with progress, lines and time left, and who is next in line;
   - **Skip** (gives up the current slow step and goes on) and **Cancel** (stops everything for
-    that request). They stay while anything runs in the background;
+    that request). They show while a translation or the search inside the video runs. The sound check has its own **Stop check** button next to its progress bar (the subtitle stays as it is). The source and delivery chips (for example "OpenSubtitles", "From cache") explain themselves on hover;
   - **Sync to sound** (lines the latest subtitle up with the playing video on request);
   - **Test all** (checks the AI and the sources) and a meter of today's OpenSubtitles downloads;
   - **Try another subtitle** (switches to a different source for the result in memory; works
