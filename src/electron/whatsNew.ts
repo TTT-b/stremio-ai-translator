@@ -37,6 +37,10 @@ export const RELEASE_NOTES: Record<string, Record<NotesLang, ReleaseNote[]>> = {
         text: "The video's own subtitle tracks are kept, and the new one is first and named TTT Sub. An SRT you already have next to the video is never replaced. Cancel really stops the save.",
       },
       {
+        title: 'Clearer buttons and hints',
+        text: 'The sound check has its own Stop check button, right next to its progress bar (the subtitle stays as it is). The labels on the card, such as From cache or OpenSubtitles, now explain themselves when you hover over them.',
+      },
+      {
         title: 'More even names',
         text: 'For long files, the app first makes a short list of names, so a name is spelled the same way all through the episode.',
       },
@@ -57,6 +61,10 @@ export const RELEASE_NOTES: Record<string, Record<NotesLang, ReleaseNote[]>> = {
       {
         title: 'שמירת סרטון בטוחה יותר',
         text: 'הכתוביות שכבר יש בסרטון נשמרות, והחדשה באה ראשונה ונקראת TTT Sub. קובץ SRT שכבר יש לך ליד הסרטון לא מוחלף. ביטול באמת עוצר את השמירה.',
+      },
+      {
+        title: 'כפתורים והסברים ברורים יותר',
+        text: 'לבדיקת הסאונד יש כפתור משלה, "עצור בדיקה", ממש ליד סרגל ההתקדמות (הכתובית נשארת כמו שהיא). התגיות בכרטיס, כמו "מהמטמון" או OpenSubtitles, מסבירות את עצמן עכשיו כשמרחפים מעליהן.',
       },
       {
         title: 'שמות עקביים יותר',

@@ -97,7 +97,9 @@ const renderStop = (items, searching, listening) => {
   stopSkippable = !!(it && it.skippable);
   searchOn = !!searching;
   backgroundOn = !!searching || !!listening;
-  $('st-cancel-btn').classList.toggle('hidden', !(it || backgroundOn));
+  // "Cancel" is for the translation and the search; the sound check has its own button in its box.
+  $('st-cancel-btn').classList.toggle('hidden', !(it || searchOn));
+  $('st-sync-stop').classList.toggle('hidden', !listening);
   $('st-skip-btn').classList.toggle('hidden', !(it || searchOn));
 };
 // The big "what is happening now" lines, and the one waiting after it.
@@ -121,6 +123,7 @@ $('st-cancel-btn').addEventListener('click', () => {
   if (backgroundOn) backgroundAct('stop');
   if (stopJob) queueAct(stopJob, 'cancel');
 });
+$('st-sync-stop').addEventListener('click', () => backgroundAct('stop'));
 // Skip ends the current step (the search inside the video, the sound check); with no step left to skip,
 // the last Skip cancels the episode, so the queue moves on to the next one.
 $('st-skip-btn').addEventListener('click', () => {

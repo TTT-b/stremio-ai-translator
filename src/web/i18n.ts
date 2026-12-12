@@ -179,6 +179,11 @@ const S = {
   qSync: { he: 'מקשיב לקול בסרטון...', en: 'Listening to the video...' },
   qSkip: { he: 'דלג', en: 'Skip' },
   qTranslate: { he: 'תרגם', en: 'Translate' },
+  stopSync: { he: 'עצור בדיקה', en: 'Stop check' },
+  stopSyncTip: {
+    he: 'הכתובית כבר מוכנה ונשארת כמו שהיא. זה רק מפסיק לבדוק את הסנכרון.',
+    en: 'The subtitle is already ready and stays as it is. This only stops checking the sync.',
+  },
   qCancel: { he: 'בטל', en: 'Cancel' },
   askLabel: {
     he: 'תרגם רק לאחר בחירת TTT Sub בסטרימיו',
