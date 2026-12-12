@@ -123,6 +123,68 @@ describe('muxSubtitle', () => {
     expect(existsSync(file.replace('.mp4', '.heb.mkv'))).toBe(false);
   });
 
+  it('writes nothing when Cancel was pressed while the video was being looked at', async () => {
+    const file = video();
+    const controller = new AbortController();
+    let ran = false;
+    const cancelled = muxSubtitle({
+      ffmpeg: 'ffmpeg',
+      video: file,
+      srt: 'x',
+      language: 'he',
+      signal: controller.signal,
+      probe: async () => {
+        controller.abort();
+        return {};
+      },
+      run: async () => {
+        ran = true;
+      },
+    });
+    await expect(cancelled).rejects.toMatchObject({ code: 'FAILED' });
+    expect(ran).toBe(false);
+    expect(existsSync(file.replace('.mp4', '.heb.mkv'))).toBe(false);
+  });
+
+  it('tries once more with only the new subtitle when the look found no tracks and the copy failed', async () => {
+    const file = video();
+    const calls: string[][] = [];
+    const out = await muxSubtitle({
+      ffmpeg: 'ffmpeg',
+      video: file,
+      srt: 'x',
+      language: 'he',
+      probe: async () => ({}),
+      run: async (_f, args) => {
+        calls.push(args);
+        if (calls.length === 1) throw new Error('odd subtitle track');
+        writeFileSync(args.at(-1) as string, 'muxed');
+      },
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toContain('0:s?');
+    expect(calls[1]).not.toContain('0:s?');
+    expect(readFileSync(out, 'utf8')).toBe('muxed');
+  });
+
+  it('does not retry when the video’s own tracks were known (the failure is real)', async () => {
+    const file = video();
+    let runs = 0;
+    const failing = muxSubtitle({
+      ffmpeg: 'ffmpeg',
+      video: file,
+      srt: 'x',
+      language: 'he',
+      probe: async () => ({ subs: ['subrip'] }),
+      run: async () => {
+        runs++;
+        throw new Error('boom');
+      },
+    });
+    await expect(failing).rejects.toMatchObject({ code: 'FAILED' });
+    expect(runs).toBe(1);
+  });
+
   it('keeps a file the user chose to replace when ffmpeg fails', async () => {
     const file = video();
     const target = join(tmp(), 'Chosen.mkv');

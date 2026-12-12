@@ -176,7 +176,7 @@ export function muxArgs(
 }
 
 /** Subtitle kinds an MKV cannot hold (teletext and closed captions): they are left out of the MKV copy. */
-const MKV_DROP_SUBS = ['dvb_teletext', 'eia_608', 'cc_dec'];
+const MKV_DROP_SUBS = ['dvb_teletext', 'eia_608', 'cc_dec', 'none'];
 
 /** The first video and audio codec of a file, as ffmpeg names them ("hevc", "aac"). */
 export interface MediaCodecs {
@@ -315,6 +315,10 @@ const realProbe: ProbeCodecs = (ffmpeg, input, signal) =>
 
 const realRun: RunFfmpeg = (ffmpeg, args, signal, onProgress) =>
   new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new MuxError('FAILED', 'Cancelled.'));
+      return;
+    }
     const withProgress = onProgress ? ['-progress', 'pipe:1', '-nostats', ...args] : args;
     const child = spawn(ffmpeg, withProgress, {
       windowsHide: true,
@@ -393,23 +397,38 @@ export async function muxSubtitle(req: MuxRequest): Promise<string> {
     const srt = stripOverrideTags(req.srt);
     writeFileSync(srtFile, srt, 'utf8');
     const signal = req.signal ?? new AbortController().signal;
-    const args =
-      format === 'mp4'
-        ? mp4Args(
-            video,
-            srtFile,
-            written,
-            req.language,
-            await (req.probe ?? realProbe)(req.ffmpeg, video, signal),
-          )
-        : muxArgs(
-            video,
-            srtFile,
-            written,
-            req.language,
-            await (req.probe ?? realProbe)(req.ffmpeg, video, signal),
-          );
-    await (req.run ?? realRun)(req.ffmpeg, args, signal, req.onProgress);
+    const run = req.run ?? realRun;
+    const codecs = await (req.probe ?? realProbe)(req.ffmpeg, video, signal);
+    // Cancel pressed while the video was being looked at: stop before anything is written.
+    if (signal.aborted) throw new MuxError('FAILED', 'Cancelled.');
+    if (format === 'mp4') {
+      await run(
+        req.ffmpeg,
+        mp4Args(video, srtFile, written, req.language, codecs),
+        signal,
+        req.onProgress,
+      );
+    } else {
+      try {
+        await run(
+          req.ffmpeg,
+          muxArgs(video, srtFile, written, req.language, codecs),
+          signal,
+          req.onProgress,
+        );
+      } catch (err) {
+        // The look at the video found no subtitle tracks (or was cut short): if the copy failed,
+        // try once more with only the new subtitle, so odd tracks of the source cannot block it.
+        if (codecs.subs || signal.aborted) throw err;
+        rmSync(written, { force: true });
+        await run(
+          req.ffmpeg,
+          muxArgs(video, srtFile, written, req.language, { ...codecs, subs: [] }),
+          signal,
+          req.onProgress,
+        );
+      }
+    }
     renameSync(written, target);
     // The SRT goes next to it with the same name, so any player can use it too.
     const srtOut = target.replace(/\.(mkv|mp4)$/i, '.srt');

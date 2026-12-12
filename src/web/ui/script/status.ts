@@ -193,6 +193,12 @@ const renderCard = (r, p, dl, bs) => {
   const busy = r.running > 0 || r.paused || !!bs || !!r.exactComing || open || failing || (r.queue || []).length > 0;
   cardKey = (r.lastRequest ? r.lastRequest.at : 0) + '|' + (p ? p.total + ':' + p.done : '') + '|' + (ne ? ne.state + ne.episode : '');
   if (cardKey !== seenKey) { seenKey = cardKey; lastChangeAt = Date.now(); }
+  // While something is going on (a sound check, a retry...) the card is not "old": the 5 quiet minutes
+  // start only when it ends, and a card cleared earlier shows its result again.
+  if (busy) {
+    lastChangeAt = Date.now();
+    if (clearedKey) { clearedKey = ''; try { localStorage.removeItem('cardClearedKey'); } catch { /* not saved */ } }
+  }
   const hasContent = !!p || !!dl;
   if (!busy && hasContent && cardKey !== clearedKey && Date.now() - lastChangeAt > CLEAR_AFTER_MS) {
     clearedKey = cardKey;
