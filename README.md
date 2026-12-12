@@ -52,7 +52,8 @@ Something not working? See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 ## Privacy
 
 - Subtitle text goes only to the AI provider that matches your key, and searches go to
-  OpenSubtitles. Their quotas and terms apply, not ours.
+  OpenSubtitles. Their quotas and terms apply, not ours. On Gemini's free tier, Google may use
+  the text to improve its products.
 - Your keys stay on your computer and are never shown again, logged or put in URLs.
 - The add-on listens on `127.0.0.1` only. Logs contain no dialogue by default.
 

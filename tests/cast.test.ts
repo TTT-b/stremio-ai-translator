@@ -35,6 +35,13 @@ describe('buildCast', () => {
     expect(buildCast(file(['[Pavi] Hi.', 'Pavi said she left and he stayed.']))).toEqual([]);
   });
 
+  it('ignores titles inside sound notes and common words after a title', () => {
+    const notes = ['[Master Fire casts]', '(Lord Fire roars)', '[Master Fire laughs]'];
+    expect(buildCast(file(['FIRE: Hi.', ...notes]))).toEqual([]);
+    const common = ['KING: Hi.', 'Lord Crab is here.', 'Lord Crab, a crab is nice.', 'a crab'];
+    expect(buildCast(file(common))).not.toContain('Crab: male');
+  });
+
   it('is empty for a file without labels', () => {
     expect(buildCast(file(['Hello.', 'Bye.']))).toEqual([]);
   });

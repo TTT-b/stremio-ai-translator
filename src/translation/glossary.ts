@@ -51,7 +51,10 @@ function targetForms(text: string, code: string): { bare: Set<string>; sliced: S
 }
 
 /** Capitalised source words that never occur in lower case and occur capitalised mid-sentence. */
-function candidateNames(source: readonly { text: string }[]): Map<string, number[]> {
+export function candidateNames(
+  source: readonly { text: string }[],
+  minLines = MIN_LINES,
+): Map<string, number[]> {
   const lower = new Set<string>();
   const midSentence = new Map<string, number>();
   const lines = new Map<string, Set<number>>();
@@ -81,7 +84,7 @@ function candidateNames(source: readonly { text: string }[]): Map<string, number
     .slice(0, MAX_CANDIDATES);
   for (const [w] of ranked) {
     const at = [...(lines.get(w) ?? [])];
-    if (at.length >= MIN_LINES) out.set(w, at);
+    if (at.length >= minLines) out.set(w, at);
   }
   return out;
 }
@@ -137,7 +140,22 @@ export function extractNames(
     }
     if (best) names[name] = best.word;
   }
-  return names;
+  return dropAmbiguous(names);
+}
+
+/**
+ * Two different source names with the same target word cannot both be right ("Ainz" and "Lord" both
+ * -> "לורד"): the word is only a common word that happened to sit in the same lines. Both are dropped.
+ */
+export function dropAmbiguous(names: Readonly<GlossaryNames>): GlossaryNames {
+  const owners = new Map<string, number>();
+  for (const spelling of Object.values(names)) {
+    const key = spelling.toLowerCase();
+    owners.set(key, (owners.get(key) ?? 0) + 1);
+  }
+  return Object.fromEntries(
+    Object.entries(names).filter(([, spelling]) => owners.get(spelling.toLowerCase()) === 1),
+  );
 }
 
 /** "Name = Spelling" lines for the names found in the given texts (kept short per request). */
@@ -147,7 +165,7 @@ export function namesForRequest(
 ): string[] {
   if (!names) return [];
   const joined = texts.join('\n');
-  return Object.entries(names)
+  return Object.entries(dropAmbiguous(names))
     .filter(([name]) => joined.includes(name))
     .map(([name, spelling]) => `${name} = ${spelling}`);
 }

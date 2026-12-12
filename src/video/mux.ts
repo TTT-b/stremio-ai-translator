@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { stripOverrideTags } from '../subtitles/parse';
 import { basename, dirname, extname, isAbsolute, join } from 'node:path';
@@ -117,8 +117,25 @@ export function outputPathFor(
  * ffmpeg arguments: everything from the video is kept, the new subtitle is added as the FIRST
  * subtitle track (so its language/name apply to track 0) and is marked as the default one.
  */
-export function muxArgs(video: string, srt: string, output: string, language: string): string[] {
+export function muxArgs(
+  video: string,
+  srt: string,
+  output: string,
+  language: string,
+  codecs: MediaCodecs = {},
+): string[] {
   const code = languageCode3(language);
+  const subs = codecs.subs;
+  // With the list of the video's own subtitle tracks, each one is kept as it is (picture subtitles
+  // and styled ones stay intact), except the kinds an MKV cannot hold: MP4 text becomes SRT and
+  // teletext/closed captions are left out. Without the list, every track becomes SRT as before.
+  const kept = subs
+    ? subs.map((c, i) => [c, i] as const).filter(([c]) => !MKV_DROP_SUBS.includes(c))
+    : [];
+  const subMaps = subs ? kept.flatMap(([, i]) => ['-map', `0:s:${i}`]) : ['-map', '0:s?'];
+  const toSrt = (subs ? kept : []).flatMap(([c], k) =>
+    c === 'mov_text' ? ['-c:s:' + String(k + 1), 'srt'] : [],
+  );
   return [
     '-v',
     'error',
@@ -133,8 +150,7 @@ export function muxArgs(video: string, srt: string, output: string, language: st
     '0:v',
     '-map',
     '0:a?',
-    '-map',
-    '0:s?',
+    ...subMaps,
     '-map',
     '0:t?',
     '-map_chapters',
@@ -142,30 +158,51 @@ export function muxArgs(video: string, srt: string, output: string, language: st
     '-c',
     'copy',
     '-c:s',
+    subs ? 'copy' : 'srt',
+    '-c:s:0',
     'srt',
+    ...toSrt,
     '-metadata:s:s:0',
     `language=${code}`,
     '-metadata:s:s:0',
-    'title=AI translation',
+    'title=TTT Sub',
+    // Only the new subtitle is the default one; the video's own tracks lose that flag.
+    '-disposition:s',
+    '0',
     '-disposition:s:0',
     'default',
     output,
   ];
 }
 
+/** Subtitle kinds an MKV cannot hold (teletext and closed captions): they are left out of the MKV copy. */
+const MKV_DROP_SUBS = ['dvb_teletext', 'eia_608', 'cc_dec'];
+
 /** The first video and audio codec of a file, as ffmpeg names them ("hevc", "aac"). */
 export interface MediaCodecs {
   video?: string;
   audio?: string;
+  /** The codecs of the other audio tracks, when there are more than one. */
+  otherAudio?: string[];
+  /** The codec of every subtitle track, in order (when there are any). */
+  subs?: string[];
 }
 
 /** Reads the codecs from what `ffmpeg -i file` prints about its streams. */
 export function parseCodecs(ffmpegOutput: string): MediaCodecs {
   const video = /Stream #\d+:\d+[^\n]*?: Video: ([a-z0-9_]+)/i.exec(ffmpegOutput)?.[1];
-  const audio = /Stream #\d+:\d+[^\n]*?: Audio: ([a-z0-9_]+)/i.exec(ffmpegOutput)?.[1];
+  const audios = [...ffmpegOutput.matchAll(/Stream #\d+:\d+[^\n]*?: Audio: ([a-z0-9_]+)/gi)].map(
+    (m) => (m[1] as string).toLowerCase(),
+  );
+  const audio = audios[0];
+  const subs = [...ffmpegOutput.matchAll(/Stream #\d+:\d+[^\n]*?: Subtitle: ([a-z0-9_]+)/gi)].map(
+    (m) => (m[1] as string).toLowerCase(),
+  );
   return {
     ...(video ? { video: video.toLowerCase() } : {}),
-    ...(audio ? { audio: audio.toLowerCase() } : {}),
+    ...(audio ? { audio } : {}),
+    ...(audios.length > 1 ? { otherAudio: audios.slice(1) } : {}),
+    ...(subs.length > 0 ? { subs } : {}),
   };
 }
 
@@ -185,7 +222,10 @@ export function mp4Args(
   codecs: MediaCodecs,
 ): string[] {
   const code = languageCode3(language);
-  const copyAudio = codecs.audio !== undefined && MP4_SAFE_AUDIO.includes(codecs.audio);
+  // One conversion setting covers every audio track, so they are copied only when each one is safe.
+  const copyAudio =
+    codecs.audio !== undefined &&
+    [codecs.audio, ...(codecs.otherAudio ?? [])].every((a) => MP4_SAFE_AUDIO.includes(a));
   return [
     '-v',
     'error',
@@ -212,7 +252,7 @@ export function mp4Args(
     '-metadata:s:s:0',
     `language=${code}`,
     '-metadata:s:s:0',
-    'title=AI translation',
+    'title=TTT Sub',
     '-disposition:s:0',
     'default',
     '-movflags',
@@ -343,6 +383,10 @@ export async function muxSubtitle(req: MuxRequest): Promise<string> {
     ? checkOutputPath(req.output)
     : outputPathFor(video, req.language, existsSync, req.format ?? 'mkv');
   const format = formatOf(output);
+  const replacing = existsSync(output);
+  // ffmpeg never overwrites, so it writes to a temporary sibling that replaces the target only on success.
+  const target = output;
+  const written = join(dirname(target), `.ttt-sub-${process.pid}-${Date.now()}${extname(target)}`);
   const dir = mkdtempSync(join(tmpdir(), 'ai-sub-mux-'));
   const srtFile = join(dir, 'subtitle.srt');
   try {
@@ -354,18 +398,25 @@ export async function muxSubtitle(req: MuxRequest): Promise<string> {
         ? mp4Args(
             video,
             srtFile,
-            output,
+            written,
             req.language,
             await (req.probe ?? realProbe)(req.ffmpeg, video, signal),
           )
-        : muxArgs(video, srtFile, output, req.language);
+        : muxArgs(
+            video,
+            srtFile,
+            written,
+            req.language,
+            await (req.probe ?? realProbe)(req.ffmpeg, video, signal),
+          );
     await (req.run ?? realRun)(req.ffmpeg, args, signal, req.onProgress);
+    renameSync(written, target);
     // The SRT goes next to it with the same name, so any player can use it too.
-    const srtOut = output.replace(/\.(mkv|mp4)$/i, '.srt');
-    if (!existsSync(srtOut)) writeFileSync(srtOut, srt, 'utf8');
-    return output;
+    const srtOut = target.replace(/\.(mkv|mp4)$/i, '.srt');
+    if (replacing || !existsSync(srtOut)) writeFileSync(srtOut, srt, 'utf8');
+    return target;
   } catch (err) {
-    rmSync(output, { force: true });
+    rmSync(written, { force: true });
     throw err instanceof MuxError ? err : new MuxError('FAILED', 'Could not write the video.');
   } finally {
     rmSync(dir, { recursive: true, force: true });

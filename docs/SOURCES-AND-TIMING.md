@@ -37,20 +37,32 @@ accepted. Look for `embedded subtitle` in the log (stage `SOURCE`).
 ### Second subtitle source (SubDL)
 
 Optional. Save a free API key from subdl.com in **Settings > SubDL API key**. The add-on then also
-looks for subtitles on SubDL (free, up to 300 downloads a day per IP) and uses them when
-OpenSubtitles has none, or when OpenSubtitles says today's downloads are used up. OpenSubtitles stays
-first; a subtitle that already exists in the target language on SubDL is used directly. SubDL
-subtitles are zip files; the first `.srt` inside is used. A whole-season zip is opened too and the
-file of the right episode is taken out of it (by `S02E05`, `2x05` or `- 031` in the file names; a wrong
-episode is never guessed, and a pack that does not hold the episode is skipped). Season packs can be
-switched off under **Developer settings**. SubDL appends the caller's key to the link of some results; only the
-path is kept, so the key is never stored or sent on. The key
-is stored like the other keys (`.env`, never committed) and is never logged. Look for
-`OpenSubtitles limit reached, using another source` in the log (stage `SOURCE`). The key can also be added in
-the setup wizard (step 2), and **Test SubDL** in the connection checks (shown only when a key is saved)
-checks it. SubDL has no call that reports usage, so unlike OpenSubtitles there is no meter for it.
-For the anime tried so far (Black Clover, Sword Art Online, Dragon Ball) SubDL only had one English
-dub-caption `.ass` file per "season pack", so it did not help there.
+looks for subtitles on SubDL; a subtitle that already exists in the target language there is used
+directly. Which source is asked first is the **preferred source** setting (SubDL by default), and the
+other one is used when the first has nothing or its daily downloads are used up.
+
+The add-on uses **SubDL API v2**:
+
+- The key is sent only in the `Authorization` header, to `api.subdl.com`. It is never put in an
+  address. SubDL writes the caller's key into the download links it returns; only the path is kept.
+- Downloads come from `dl.subdl.com` and need no key, so none is sent there.
+- The connection check asks SubDL for the account details, which uses no search quota.
+- Limits are set by your SubDL account and plan. On the free plan (checked December 2026) the account
+  showed 2000 searches and 50 downloads a day. In that check, downloads made without a key did not
+  change the account's download count. The app has no meter for SubDL.
+
+Many results list the files inside them. The add-on then downloads just the `.srt` of the right
+episode. Otherwise it downloads the zip and takes the file out: for a whole-season zip by `S02E05`,
+`2x05` or `- 031` in the file names (a wrong episode is never guessed, and a pack that does not hold
+the episode is skipped for another subtitle). A result that lists only other formats (such as `.ass`)
+is skipped, and `.rar` archives cannot be opened. Season packs can be switched off under
+**Developer settings**.
+
+The key is stored like the other keys (`.env`, never committed) and is never logged. Look for
+`OpenSubtitles limit reached, using another source` in the log (stage `SOURCE`). The key can also be
+added in the setup wizard (step 2), and **Test SubDL** in the connection checks (shown only when a
+key is saved) checks it. For some anime SubDL has only `.ass` files (often one file per "season
+pack"), so it does not help there.
 
 ### Third subtitle source (Jimaku, anime)
 
@@ -114,7 +126,7 @@ Everything here is saved at once and is meant for trying things:
   with the playback for the connection. Subtitle files shipped beside the video are still read. When
   the speed is not reported nothing is skipped. Look for `reading the tracks inside the video would
 take too long` in the log.
-- **Season packs from SubDL** and **Translate the next episode ahead** (packs on by default; the next episode ahead is off, switch it on if you read many episodes).
+- **Season packs from SubDL** and **Next episode** (packs on by default; the next episode is only offered, Settings > Translation > Next episode: Ask me / Automatic / Off).
 - **Always translate from English with the AI** (off by default). Normally a ready subtitle in your
   language from any source is used as it is, with no AI work; this makes the app prefer an English
   subtitle and translate it, so the translation itself can be tried and compared.
@@ -124,7 +136,7 @@ take too long` in the log.
   one. The translation of identical text is reused, so it costs nothing again.
 - **Test mode** (moved here from Advanced).
 
-**The next episode ahead.** When a series episode is done, the next one (`S1E3` to `S1E4`) is searched
+**The next episode ahead** (the "Automatic" choice, or "Yes" on the question in the card). When a series episode is done (with "Automatic"; with "Ask me" only after Yes), the next one (`S1E3` to `S1E4`) is searched
 and translated in the background from a downloaded subtitle (SubDL / OpenSubtitles / Jimaku; there is
 no video file yet, so nothing is read from it). It costs one download and one translation more, shows
 in the queue and the library, never chains on to the one after, is skipped in ask mode, for movies and in

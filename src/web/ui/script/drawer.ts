@@ -88,6 +88,7 @@ $('unsaved-save').addEventListener('click', () => { showUnsaved(false); $('save'
 $('unsaved-discard').addEventListener('click', () => {
   for (const el of drawerEls()) { const v = drawerSnap.get(el); if (el.type === 'checkbox') el.checked = v; else el.value = v; }
   if (startupRefresh['d-startup']) startupRefresh['d-startup']();
+  lockNext($('d-ask').checked);
   renderUnsaved();
   showUnsaved(false); setDrawer(false);
 });
@@ -283,7 +284,31 @@ const devSave = async (patch) => {
 };
 $('dev-sound').addEventListener('change', () => devSave({soundCheck: $('dev-sound').value}));
 $('dev-packs').addEventListener('change', () => devSave({seasonPacks: $('dev-packs').checked}));
-$('dev-prefetch').addEventListener('change', () => devSave({prefetchNext: $('dev-prefetch').checked}));
+// Next episode (Settings > Translation): ask / auto / off, saved at once. Locked while "translate only after I pick" is on.
+const NEXT_DESC = {ask: T.nextDescAsk, auto: T.nextDescAuto, off: T.nextDescOff};
+let nextLocked = $('q-ask').checked;
+const showNextMode = (mode) => {
+  for (const b of document.querySelectorAll('#next-seg button')) b.setAttribute('aria-checked', String(b.dataset.next === mode));
+  $('next-desc').textContent = NEXT_DESC[mode];
+};
+const lockNext = (locked) => {
+  nextLocked = locked;
+  $('next-row').classList.toggle('opacity-50', locked);
+  $('next-lock').classList.toggle('hidden', !locked);
+  for (const b of document.querySelectorAll('#next-seg button')) { if (locked) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); }
+};
+// The "new" badge shows on the first open only.
+try { if (!localStorage.getItem('tttNextSeen')) $('next-new').classList.remove('hidden'); } catch { /* storage may be blocked */ }
+$('open-settings').addEventListener('click', () => { try { localStorage.setItem('tttNextSeen', '1'); } catch { /* not saved */ } });
+$('d-ask').addEventListener('change', () => lockNext($('d-ask').checked));
+$('q-ask').addEventListener('change', () => lockNext($('q-ask').checked));
+for (const b of document.querySelectorAll('#next-seg button')) b.addEventListener('click', async () => {
+  if (nextLocked) { toast(false, T.nextLocked); return; }
+  const mode = b.dataset.next;
+  const before = document.querySelector('#next-seg [aria-checked="true"]')?.dataset.next;
+  showNextMode(mode);
+  if (!(await devSave({nextEpisode: mode})) && before) showNextMode(before);
+});
 $('dev-translate').addEventListener('change', () => devSave({preferTranslation: $('dev-translate').checked}));
 [['dev-emb-wait', 'embeddedWaitSec', 120], ['dev-emb-eta', 'embeddedMaxEtaSec', 600]].forEach(([id, key, max]) => $(id).addEventListener('change', () => {
   const n = Math.min(max, Math.max(0, Math.round(Number($(id).value))));

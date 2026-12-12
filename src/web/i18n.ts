@@ -152,9 +152,7 @@ const S = {
   next: { he: 'המשך', en: 'Continue' },
   finish: { he: 'סיום', en: 'Finish' },
   leaveWizard: { he: 'ביטול – חזרה למסך הראשי', en: 'Cancel - back to the main screen' },
-  switchLang: { he: 'English', en: 'עברית' },
 
-  dashTitle: { he: 'הכול מוכן', en: 'All set' },
   aiProviderTitle: { he: 'ספק AI', en: 'AI provider' },
   providerLine: { he: 'ספק:', en: 'Provider:' },
   noKeyYet: { he: 'עדיין לא נשמר מפתח AI.', en: 'No AI key saved yet.' },
@@ -190,6 +188,59 @@ const S = {
     he: 'חוסך מכסה: פתיחת פרק לבדה לא מתחילה תרגום. התרגום מתחיל כשבוחרים את הכתובית TTT Sub; תופיע הודעה קצרה "מתרגם", ואז בוחרים שוב. כבוי = מתרגם מיד כשפותחים פרק.',
     en: 'Saves quota: opening an episode alone does not start a translation. It starts when you pick the TTT Sub subtitle; a short "translating" message appears, then pick it again. Off = translates as soon as an episode opens.',
   },
+  nextTitle: { he: 'הפרק הבא', en: 'Next episode' },
+  nextSub: {
+    he: 'מה לעשות כשהתרגום של פרק מסתיים',
+    en: 'What to do when an episode is translated',
+  },
+  nextAsk: { he: 'לשאול אותי', en: 'Ask me' },
+  nextAuto: { he: 'אוטומטי', en: 'Automatic' },
+  nextOff: { he: 'כבוי', en: 'Off' },
+  nextDescAsk: {
+    he: 'בסיום פרק תופיע בכרטיס שאלה אם לתרגם גם את הפרק שאחריו.',
+    en: 'When an episode is done, the main card asks whether to translate the next one too.',
+  },
+  nextDescAuto: {
+    he: 'הפרק הבא יתורגם ברקע בלי לשאול, ויחכה לך מוכן. כל פרק כזה עולה תרגום אחד מהמכסה.',
+    en: 'The next episode is translated in the background without asking, and waits for you. Each one costs one translation from the quota.',
+  },
+  nextDescOff: { he: 'בלי הצעות ובלי תרגום מראש.', en: 'No offers and no translating ahead.' },
+  nextLocked: {
+    he: 'לא זמין כשהמתג שלמעלה דלוק. כבה אותו כדי להשתמש באפשרות הזו.',
+    en: 'Not available while the switch above is on. Turn it off to use this option.',
+  },
+  nextOfferQ: { he: 'לתרגם עכשיו גם את פרק {n}?', en: 'Translate episode {n} now too?' },
+  nextOfferText: {
+    he: 'הוא יהיה מוכן עד שתפתח אותו.',
+    en: 'It will be ready by the time you open it.',
+  },
+  nextOfferCost: {
+    he: 'זה ייקח תרגום אחד מהמכסה, גם אם בסוף לא תראה אותו.',
+    en: 'It uses one translation from the quota, even if you end up not watching it.',
+  },
+  nextYes: { he: 'כן, תרגם', en: 'Yes, translate' },
+  nextNo: { he: 'לא עכשיו', en: 'Not now' },
+  nextNever: { he: 'אל תציע לי שוב', en: "Don't offer again" },
+  nextReady: {
+    he: '✓ פרק {n} מוכן. הוא יחכה לך ברגע שתפתח אותו.',
+    en: '✓ Episode {n} is ready and waiting for you.',
+  },
+  nextFailQ: { he: 'לא הצלחנו לתרגם את פרק {n}', en: "We couldn't translate episode {n}" },
+  nextFailText: {
+    he: 'לא נמצאה כתובית מתאימה, או שהתרגום נכשל. אפשר לנסות שוב.',
+    en: 'No suitable subtitle was found, or the translation failed. You can try again.',
+  },
+  nextRetry: { he: 'נסה שוב', en: 'Try again' },
+  nextClose: { he: 'סגור', en: 'Close' },
+  nextDeclined: { he: 'בסדר, בלי תרגום מראש.', en: 'OK, no translating ahead.' },
+  nextDeclinedNever: { he: 'בסדר, לא אציע שוב.', en: "OK, I won't offer again." },
+  nextSettingsLink: { he: 'הגדרות › תרגום', en: 'Settings › Translation' },
+  clearCardAria: { he: 'נקה את הכרטיס', en: 'Clear the card' },
+  stReadyNext: { he: 'מוכן לפרק הבא', en: 'Ready for the next episode' },
+  stReadyNextHint: {
+    he: 'פתח סרט או פרק ב-Stremio, והתרגום יתחיל ויופיע כאן.',
+    en: 'Open a movie or episode in Stremio and the translation starts and shows up here.',
+  },
   stSize: { he: 'גודל הקבצים', en: 'File size' },
   stQuota: {
     he: 'הורדות כתוביות מ-OpenSubtitles היום',
@@ -212,19 +263,10 @@ const S = {
     he: 'לא הצלחתי לקרוא את המכסה מ-OpenSubtitles. המספר שמוצג עשוי להיות ישן.',
     en: 'Could not read the quota from OpenSubtitles. The number shown may be old.',
   },
-  stQuotaInfo: {
-    he: 'הספירה היא של המחשב הזה בלבד ולא מסונכרנת עם מכשירים אחרים שמחוברים לאותו חשבון OpenSubtitles.',
-    en: 'This count is for this computer only and is not synced with other devices using the same OpenSubtitles account.',
-  },
   stQuotaAck: { he: 'הבנתי', en: 'Got it' },
   stTarget: { he: 'שפת יעד', en: 'Target language' },
-  stDual: { he: 'כתוביות כפולות', en: 'Dual subtitles' },
   on: { he: 'פעיל', en: 'On' },
   off: { he: 'כבוי', en: 'Off' },
-  keepRunning: {
-    he: 'אפשר לסגור את החלון: האפליקציה ממשיכה לעבוד ברקע (ליד השעון). רק "כבה את האפליקציה" עוצר אותה.',
-    en: 'You can close the window: the app keeps working in the background (near the clock). Only "Turn off the app" stops it.',
-  },
   privacy: {
     he: 'טקסט הכתוביות נשלח לתרגום לספק ה-AI שמתאים למפתח שלך: Google Gemini, Anthropic או OpenAI. מכסות API, חיוב ותנאי השימוש בנתונים נקבעים על ידי הספקים, לא על ידי התוסף.',
     en: 'Subtitle text is sent for translation to the AI provider that matches your key: Google Gemini, Anthropic or OpenAI. API quotas, billing and data-use terms are set by the providers, not by this add-on.',
@@ -247,7 +289,6 @@ const S = {
   },
   progressAria: { he: 'קובץ הכתוביות הנוכחי', en: 'Current subtitle file' },
   testAllBtn: { he: 'בדוק הכול', en: 'Test all' },
-  checksMore: { he: 'פירוט לפי ספק', en: 'Details per provider' },
   qNext: { he: 'הבא בתור', en: 'Next in line' },
   checksTitle: { he: 'בדיקות חיבור', en: 'Connection checks' },
   checksSub: {
@@ -302,7 +343,6 @@ const S = {
   agoSec: { he: 'לפני {n} שניות', en: '{n} s ago' },
   agoMin: { he: 'לפני {n} דקות', en: '{n} min ago' },
   agoHour: { he: 'לפני {n} שעות', en: '{n} h ago' },
-  problemTitle: { he: 'נמצאה תקלה', en: 'A problem was found' },
   problemSub: {
     he: 'אפשר להעתיק דוח (בלי כתוביות ובלי מפתחות) ולשלוח אותו.',
     en: 'You can copy a report (no subtitles, no keys) and send it.',
@@ -321,7 +361,6 @@ const S = {
   closeSettings: { he: 'סגור הגדרות', en: 'Close settings' },
   rowAi: { he: 'ספק AI', en: 'AI provider' },
   rowOsKey: { he: 'מפתח API של OpenSubtitles', en: 'OpenSubtitles API key' },
-  rowSubdl: { he: 'מפתח API של SubDL', en: 'SubDL API key' },
   rowOsLogin: { he: 'התחברות ל-OpenSubtitles', en: 'OpenSubtitles login' },
   aiKeyLabel: { he: 'מפתח ספק AI', en: 'AI provider key' },
   clearNote: {
@@ -569,8 +608,6 @@ const S = {
   unsavedChanged: { he: 'שונה', en: 'Changed' },
   unsavedOn: { he: 'פעיל', en: 'On' },
   unsavedOff: { he: 'כבוי', en: 'Off' },
-  setChange: { he: 'שנה', en: 'Change' },
-  setClose: { he: 'סגור', en: 'Close' },
   setOptional: { he: 'אופציונלי · עוד {n} מקורות', en: 'Optional · {n} more sources' },
   setConnected: { he: 'מחובר', en: 'Connected' },
   setNotSet: { he: 'לא מוגדר', en: 'Not set' },
@@ -648,16 +685,7 @@ const S = {
   srcJimaku: { he: 'Jimaku', en: 'Jimaku' },
   srcInUse: { he: 'בשימוש', en: 'In use' },
   srcBackup: { he: 'גיבוי', en: 'Backup' },
-  stSubdl: { he: 'הורדות כתוביות מ-SubDL', en: 'SubDL downloads' },
   stSubdlCount: { he: '{n} בסשן הנוכחי', en: '{n} this session' },
-  resumeBtn: { he: 'המשך תרגום', en: 'Continue translation' },
-  resumeBusy: { he: 'ממשיך...', en: 'Continuing...' },
-  resumeHint: {
-    he: 'לחץ אם התרגום נתקע או בוטל',
-    en: 'Press if the translation is stuck or was cancelled',
-  },
-  resumeStarted: { he: 'ממשיך את התרגום', en: 'Continuing the translation' },
-  resumeNone: { he: 'אין כרגע מה להמשיך', en: 'Nothing to continue right now' },
   testNoKeySubdl: {
     he: 'חסר מפתח SubDL. הוסף אותו בהגדרות.',
     en: 'The SubDL key is missing. Add it in Settings.',
@@ -674,11 +702,6 @@ const S = {
     he: 'חסר מפתח Jimaku. הוסף אותו בהגדרות.',
     en: 'The Jimaku key is missing. Add it in Settings.',
   },
-  upgradeTitle: { he: 'כתוביות מדויקות מוכנות', en: 'Accurate subtitles ready' },
-  upgradeText: {
-    he: '{name}. בחר אותן שוב בסטרימיו כדי לקבל את התזמון המדויק.',
-    en: '{name}. Select them again in Stremio to get the exact timing.',
-  },
   openStremio: { he: 'פתח את Stremio', en: 'Open Stremio' },
   openStremioOk: { he: 'פותח את Stremio', en: 'Opening Stremio' },
   openStremioMissing: {
@@ -692,15 +715,7 @@ const S = {
   },
   extOpen: { he: 'פתח', en: 'Open' },
   stSubdlNoKey: { he: 'לא הוזן מפתח', en: 'No key entered' },
-  stSubdlNoKeyHint: {
-    he: 'SubDL הוא מקור גיבוי חינמי. הוסף מפתח בהגדרות כדי להפעיל אותו.',
-    en: 'SubDL is a free backup source. Add a key in Settings to turn it on.',
-  },
   stSubdlPanel: { he: 'בדוק את המכסה בלוח SubDL', en: 'Check your quota in the SubDL panel' },
-  stSubdlHint: {
-    he: 'התוכנה לא מקבלת מ-SubDL נתון על מכסה, ולכן מוצג רק מספר ההורדות בסשן הנוכחי.',
-    en: 'The app does not get a quota figure from SubDL, so only the downloads in this session are shown.',
-  },
   srcHint: {
     he: 'כל המקורות נבדקים יחד, והתוכנה בוחרת את הכתובית שהכי מתאימה לקובץ שמנגן (אותו קובץ בדיוק, אחר כך אותה גרסה). המקור המועדף קובע רק כשכמה כתוביות מתאימות באותה מידה. SubDL דורש מפתח SubDL (בחשבונות ומפתחות), ואין בו הורדות יומיות שנספרות מול OpenSubtitles.',
     en: 'All sources are searched together and the subtitle that best fits the playing file is chosen (the exact file first, then the same release). The preferred source decides only when several subtitles fit equally well. SubDL needs a SubDL key (under Accounts and keys) and does not use up the OpenSubtitles daily downloads.',
@@ -736,10 +751,6 @@ const S = {
   modelAutoHint: {
     he: 'כש-Gemini עמוס, התרגום ממשיך במודל חלופי במקום להמתין. הכתובית נשמרת תחת המודל שבחרת.',
     en: 'When Gemini is overloaded, translation continues on a fallback model instead of waiting. The subtitle is still stored under the model you chose.',
-  },
-  modelSwitched: {
-    he: 'המודל {from} עמוס כרגע, התרגום ממשיך עם {to}.',
-    en: '{from} is busy right now, so translation continues on {to}.',
   },
   menuAbout: { he: 'אודות התוכנה', en: 'About' },
   aboutDesc: {
@@ -878,11 +889,6 @@ const S = {
     he: 'המקור שממנו נלקחה הכתובית, ואם היא כבר בשפה שלך או שתורגמה.',
     en: 'Where the subtitle came from, and whether it was already in your language or translated.',
   },
-  devPrefetchLabel: { he: 'לתרגם מראש את הפרק הבא', en: 'Translate the next episode ahead' },
-  devPrefetchHint: {
-    he: 'כשפרק מסתיים, הפרק שאחריו מתרגם ברקע (מכתובית שירדה מהאינטרנט), כך שהוא מוכן כשתגיע אליו. עולה הורדה אחת ותרגום אחד נוספים.',
-    en: 'When an episode is done, the one after it is translated in the background (from a downloaded subtitle), so it is ready when you get there. It costs one more download and one more translation.',
-  },
   devOrderTitle: { he: 'סדר המקורות', en: 'Order of the sources' },
   devOrderHint: {
     he: 'המקור העליון נבחר קודם. בלי הסימון המקור לא משמש. התאמה מדויקת לקובץ (hash) ב-OpenSubtitles תמיד מנצחת. Jimaku נותן כתוביות ביפנית ולכן מומלץ אחרון.',
@@ -916,11 +922,6 @@ const S = {
   devRedoNoKey: { he: 'למקור הזה אין מפתח שמור.', en: 'That source has no saved key.' },
   devRedoNone: { he: 'אין עדיין כתוביות ברשימה.', en: 'There are no subtitles in the list yet.' },
   jimakuKeyLabel: { he: 'מפתח API של Jimaku (אופציונלי)', en: 'Jimaku API key (optional)' },
-  jimakuHint: {
-    he: 'כתוביות לאנימה, כמעט כולן ביפנית. משמש כמוצא אחרון. מפתח חינמי מ-jimaku.cc (בהגדרות החשבון).',
-    en: 'Anime subtitles, almost all in Japanese. Used as a last resort. Free key from jimaku.cc (in the account settings).',
-  },
-  rowJimaku: { he: 'מפתח API של Jimaku', en: 'Jimaku API key' },
 } as const satisfies Record<string, Pair>;
 
 export type StrKey = keyof typeof S;

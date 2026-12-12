@@ -244,7 +244,6 @@ describe('local web server', () => {
     const res = await post('/api/settings', {
       soundCheck: 'wait',
       seasonPacks: false,
-      prefetchNext: false,
       embeddedWaitSec: 20,
       embeddedMaxEtaSec: 90,
       sourceOrder: ['opensubtitles', 'subdl'],
@@ -255,7 +254,9 @@ describe('local web server', () => {
     expect(html).toMatch(/id="dev-emb-wait"[^>]*value="20"/);
     expect(html).toMatch(/id="dev-emb-eta"[^>]*value="90"/);
     expect(html).toMatch(/id="dev-packs" class="peer sr-only"><span/);
-    expect(html).toMatch(/id="dev-prefetch" class="peer sr-only"><span/);
+    // "Translate the next episode ahead" moved out of the developer settings into Translation.
+    expect(html).not.toContain('id="dev-prefetch"');
+    expect(html).toMatch(/data-next="ask" aria-checked="true"/);
     const rows = [...html.matchAll(/<li data-src="(\w+)"[^>]*>.*?<input type="checkbox"([^>]*)>/g)];
     expect(rows.map((m) => [m[1], m[2]!.includes('checked')])).toEqual([
       ['opensubtitles', true],
@@ -273,10 +274,24 @@ describe('local web server', () => {
     await post('/api/settings', {
       soundCheck: 'background',
       seasonPacks: true,
-      prefetchNext: true,
       embeddedWaitSec: 15,
       embeddedMaxEtaSec: 180,
     });
+  });
+
+  it('saves the next-episode choice, shows it, and answers the card question', async () => {
+    expect((await post('/api/settings', { nextEpisode: 'auto' })).status).toBe(200);
+    expect(await (await get('/')).text()).toMatch(/data-next="auto" aria-checked="true"/);
+    expect((await post('/api/settings', { nextEpisode: 'sometimes' })).status).toBe(400);
+    // No question is open: accept has nothing to do, decline just forgets it.
+    expect(((await (await post('/api/next/accept', {})).json()) as { ok: boolean }).ok).toBe(false);
+    expect((await post('/api/next/decline', {})).status).toBe(200);
+    expect((await post('/api/next/launch', {})).status).toBe(400);
+    // "Don't offer again" turns the setting off.
+    await post('/api/settings', { nextEpisode: 'ask' });
+    await post('/api/next/decline', { never: true });
+    expect(await (await get('/')).text()).toMatch(/data-next="off" aria-checked="true"/);
+    await post('/api/settings', { nextEpisode: 'ask' });
   });
 
   it('rejects a developer redo with bad input, an unknown subtitle, or a source with no key', async () => {

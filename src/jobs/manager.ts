@@ -22,7 +22,14 @@ import type { SourceId } from '../sources/ordered';
 import { rankSameLanguage, selectSubtitle } from '../sources/select';
 import { findStream, loadEmbeddedSubtitle, locateTools } from '../sources/embedded';
 import { applyFit, type TimingFit } from '../sync/fit';
-import { cinemetaTitle, kitsuTitles, makeTitleResolver, parseFilename } from '../sources/titles';
+import {
+  cinemetaHasEpisode,
+  cinemetaTitle,
+  kitsuTitles,
+  makeTitleResolver,
+  parseFilename,
+} from '../sources/titles';
+import { NextOffer } from './nextOffer';
 import type { SubtitleCandidate } from '../sources/types';
 import { type ConsensusItem, pickByConsensus } from '../subtitles/consensus';
 import { buildCast } from '../subtitles/cast';
@@ -196,6 +203,9 @@ export class JobManager {
 
   private readonly glossary: GlossaryStore | undefined;
 
+  /** The open question "translate the next episode now?" (Settings > Translation > Next episode). */
+  private readonly nextOffer = new NextOffer();
+
   constructor(private readonly deps: JobManagerDeps) {
     this.now = deps.now ?? Date.now;
     this.glossary = deps.glossaryFile
@@ -207,7 +217,11 @@ export class JobManager {
   /** Start (or join) the job for this request. Returns immediately. */
   ensure(spec: JobSpec, restored = false, force = false): Job {
     const cfg = this.deps.config();
-    if (!restored && !spec.prefetch) this.noteRequest(spec);
+    if (!restored && !spec.prefetch) {
+      this.noteRequest(spec);
+      // The user moved on to a video: the old question about the next episode is stale.
+      this.nextOffer.clearUnlessFrom(videoKey(spec));
+    }
     // Stremio asks again, seconds later, with the file hash added, but plays the subtitle of its
     // first answer. The second request joins that job instead of spending another download.
     if (spec.movieHash && !restored && !force && !spec.onlyProvider && !spec.fresh) {
@@ -687,7 +701,42 @@ export class JobManager {
           }
         : null,
       queue: this.queue(),
+      nextEpisode: this.offerView(),
+      nextMode: this.deps.config().nextEpisode,
     };
+  }
+
+  /** The user said yes to "translate the next episode now?": start it (one more translation). */
+  acceptNext(): boolean {
+    if (!this.offerAllowed()) return false;
+    const spec = this.nextOffer.accept();
+    if (!spec) return false;
+    this.ensure(spec);
+    return true;
+  }
+
+  /** The question only makes sense while the setting is "ask me" and translating is not held for the user's pick. */
+  private offerAllowed(): boolean {
+    const cfg = this.deps.config();
+    return cfg.nextEpisode === 'ask' && cfg.translationMode === 'auto';
+  }
+
+  private offerView(): ReturnType<NextOffer['view']> {
+    const v = this.nextOffer.view(this.jobs.values());
+    return v?.state === 'offer' && !this.offerAllowed() ? null : v;
+  }
+
+  /** The user said no, or closed the answer: forget the question. */
+  clearNext(): void {
+    this.nextOffer.clear();
+  }
+
+  /** Try again after the next episode failed. */
+  retryNext(): boolean {
+    const spec = this.nextOffer.spec();
+    if (!spec) return false;
+    this.ensure(spec, false, true);
+    return true;
   }
 
   /**
@@ -956,21 +1005,50 @@ export class JobManager {
    */
   private prefetchNext(job: Job, log: Logger): void {
     const cfg = this.deps.config();
+    if (job.spec.prefetch || cfg.translationMode !== 'auto') return;
+    const next = this.nextEpisodeSpec(job);
+    if (!next) return;
+    if (cfg.nextEpisode === 'ask') {
+      void this.openNextOffer(job, next);
+      return;
+    }
+    if (!cfg.prefetchNext) return;
+    log.info(
+      { stage: 'SOURCE', prefetch: 'start', nextEpisode: next.video.episode },
+      'translating the next episode in the background',
+    );
+    this.ensure(next);
+  }
+
+  /** The request for the episode after this one, or undefined (not a series, test mode, or already known). */
+  private nextEpisodeSpec(job: Job): JobSpec | undefined {
     const v = job.spec.video;
-    if (job.spec.prefetch || !cfg.prefetchNext || cfg.translationMode !== 'auto') return;
-    if (this.deps.testMode?.() || v.type !== 'series' || v.episode === undefined) return;
+    if (this.deps.testMode?.() || v.type !== 'series' || v.episode === undefined) return undefined;
     const next: JobSpec = {
       video: { ...v, episode: v.episode + 1 },
       targetLanguage: job.spec.targetLanguage,
       prefetch: true,
     };
     const key = videoKey(next);
-    if ([...this.jobs.values()].some((j) => videoKey(j.spec) === key)) return;
-    log.info(
-      { stage: 'SOURCE', prefetch: 'start', nextEpisode: next.video.episode },
-      'translating the next episode in the background',
-    );
-    this.ensure(next);
+    return [...this.jobs.values()].some((j) => videoKey(j.spec) === key) ? undefined : next;
+  }
+
+  /**
+   * Ask the user whether to translate the next episode. Only when the series is known to have one
+   * (when that cannot be told, the question is still asked; a failed try is shown with a retry).
+   */
+  private async openNextOffer(job: Job, next: JobSpec): Promise<void> {
+    const v = next.video;
+    if (v.imdbId && v.season !== undefined && v.episode !== undefined) {
+      const has = await cinemetaHasEpisode(v.imdbId, v.season, v.episode, this.deps.fetchImpl);
+      if (has === false) return;
+    }
+    const title = job.title ?? (await this.titleFor(job));
+    // The user may have moved on to another video, or changed the setting, while this was looked up.
+    if (this.deps.config().nextEpisode !== 'ask') return;
+    const from = videoKey(job.spec);
+    if (this.lastRequest && this.lastRequest.key !== from) return;
+    this.nextOffer.open(next, title, from);
   }
 
   /**

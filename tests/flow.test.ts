@@ -2446,9 +2446,9 @@ ${tag}
     expect((await status()).backgroundSync?.percent).toBe(30);
     expect((await status()).backgroundSync?.etaSec).toBeNull(); // too early to estimate
 
-    expect(((await (await post(current, '/api/sync-stop', {})).json()) as { ok: boolean }).ok).toBe(
-      true,
-    );
+    expect(
+      ((await (await post(current, '/api/background/stop', {})).json()) as { ok: boolean }).ok,
+    ).toBe(true);
     expect(await waitFor(() => stopped)).toBe(true);
     expect((await status()).lastSync).toBeNull();
   });
@@ -2689,6 +2689,106 @@ ${tag}
     await new Promise((r) => setTimeout(r, 200));
     const status = (await (await current.get('/api/status')).json()) as { lastFailed?: boolean };
     expect(status.lastFailed ?? false).toBe(false);
+  });
+
+  describe('the "translate the next episode?" question', () => {
+    type Next = { state: string; episode: number } | null;
+    const nextOf = async (h: Harness): Promise<Next> =>
+      ((await (await h.get('/api/status')).json()) as { nextEpisode: Next }).nextEpisode;
+    const answer = (h: Harness, action: string, body: object = {}) =>
+      fetch(h.base + '/api/next/' + action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+    it('asks after an episode is done, translates the next one only on yes, and then shows it ready', async () => {
+      const asked: number[] = [];
+      current = await start({
+        subWaitMs: 50,
+        onSearch: (q) => void asked.push(q.video.episode ?? 0),
+      });
+      await current.get(await subUrl(current, episodePath(1, 3)));
+      expect(await waitFor(async () => (await nextOf(current!))?.state === 'offer')).toBe(true);
+      expect((await nextOf(current))?.episode).toBe(4);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(asked).toEqual([3]); // nothing is translated before the user says yes
+      expect(((await (await answer(current, 'accept')).json()) as { ok: boolean }).ok).toBe(true);
+      expect(await waitFor(async () => (await nextOf(current!))?.state === 'ready')).toBe(true);
+      expect(asked).toContain(4);
+      expect(asked).not.toContain(5); // one episode ahead, no chain
+    });
+
+    it('keeps the question when Stremio asks for the same episode again, drops it for another episode, and hides it when the setting changes', async () => {
+      current = await start({ subWaitMs: 50 });
+      const three = await subUrl(current, episodePath(1, 3));
+      await current.get(three);
+      expect(await waitFor(async () => (await nextOf(current!))?.state === 'offer')).toBe(true);
+      await current.get(three); // the same episode again (Stremio asks twice)
+      expect((await nextOf(current))?.state).toBe('offer');
+      await fetch(current.base + '/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nextEpisode: 'off' }),
+      });
+      expect(await nextOf(current)).toBeNull(); // the setting changed: no question
+      await fetch(current.base + '/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nextEpisode: 'ask' }),
+      });
+      expect((await nextOf(current))?.state).toBe('offer');
+      await current.get(await subUrl(current, episodePath(1, 9))); // another episode
+      expect(await waitFor(async () => (await nextOf(current!))?.episode === 10)).toBe(true);
+    });
+
+    it('forgets the question on "not now", and "don\'t offer again" turns the setting off', async () => {
+      current = await start({ subWaitMs: 50 });
+      await current.get(await subUrl(current, episodePath(1, 3)));
+      await waitFor(async () => (await nextOf(current!))?.state === 'offer');
+      await answer(current, 'decline');
+      expect(await nextOf(current)).toBeNull();
+      await current.get(await subUrl(current, episodePath(1, 6)));
+      expect(await waitFor(async () => (await nextOf(current!))?.state === 'offer')).toBe(true);
+      await answer(current, 'decline', { never: true });
+      const saved = JSON.parse(readFileSync(join(current.dataDir, 'settings.json'), 'utf8')) as {
+        nextEpisode?: string;
+      };
+      expect(saved.nextEpisode).toBe('off');
+    });
+
+    it('shows a failed next episode with a retry, and the retry works once a subtitle exists', async () => {
+      let found = false;
+      current = await start({
+        subWaitMs: 50,
+        onSearch: (q) => {
+          if (q.video.episode === 4 && !found) throw new AppError('SOURCE_SUBTITLE_NOT_FOUND');
+        },
+      });
+      await current.get(await subUrl(current, episodePath(1, 3)));
+      await waitFor(async () => (await nextOf(current!))?.state === 'offer');
+      await answer(current, 'accept');
+      expect(await waitFor(async () => (await nextOf(current!))?.state === 'failed')).toBe(true);
+      found = true;
+      await answer(current, 'retry');
+      expect(await waitFor(async () => (await nextOf(current!))?.state === 'ready')).toBe(true);
+    });
+
+    it('asks nothing when it is off, automatic, for a movie, or in "choose first" mode', async () => {
+      for (const [settings, file] of [
+        [{ nextEpisode: 'off' }, episodePath(1, 3)],
+        [{ nextEpisode: 'auto' }, episodePath(1, 3)],
+        [{}, MOVIE_FILE],
+        [{ translationMode: 'ask' }, episodePath(1, 3)],
+      ] as const) {
+        current = await start({ subWaitMs: 50, settings: { ...settings } });
+        const path = await subUrl(current, file);
+        await current.get(path);
+        await new Promise((r) => setTimeout(r, 300));
+        expect(await nextOf(current)).toBeNull();
+        await current.close();
+      }
+    });
   });
 
   it('takes the right episode of a season pack, and does not mix episodes up in the saved copy', async () => {

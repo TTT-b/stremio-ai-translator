@@ -142,7 +142,12 @@ export interface Config {
   seasonPacks: boolean;
   /** Translate from English even when a ready subtitle in the language exists. Developer setting. */
   preferTranslation: boolean;
-  /** Translate the next episode in the background while this one plays. Developer setting. */
+  /**
+   * What happens when an episode is done: ask (offer to translate the next one), auto (translate it
+   * in the background without asking) or off (nothing). Settings > Translation.
+   */
+  nextEpisode: 'ask' | 'auto' | 'off';
+  /** True when `nextEpisode` is "auto" (kept as one flag for the background translation code). */
   prefetchNext: boolean;
   /**
    * background: translate at once, the sound check goes on beside it. wait: the translation waits
@@ -212,6 +217,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     partialSubtitles: e.PARTIAL_SUBTITLES,
     seasonPacks: true,
     preferTranslation: false,
+    nextEpisode: 'ask',
     prefetchNext: false,
     soundCheck: 'background',
     embeddedWaitSec: 15,

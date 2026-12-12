@@ -10,7 +10,7 @@ const setView = (name) => {
   if (name === 'lib') loadLib();
 };
 
-// Wizard (design 1B "Focus"): one centered card, five steps, segmented progress bar.
+// Wizard (design 1B "Focus"): one centered card, five steps (six in the desktop app), segmented progress bar.
 let step = ${startStep || 1};
 // True when the wizard was opened from the main screen, so the first step can offer a way out.
 let fromDash = ${startStep ? 'false' : 'true'};

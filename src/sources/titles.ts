@@ -136,6 +136,32 @@ export async function cinemetaTitle(
 }
 
 /**
+ * Does the series have this episode? Asks Stremio's Cinemeta list of episodes. Returns undefined
+ * when that cannot be told (no list, no answer), so the caller can go on as if it exists.
+ */
+export async function cinemetaHasEpisode(
+  imdbId: string,
+  season: number,
+  episode: number,
+  f: FetchLike = fetch,
+): Promise<boolean | undefined> {
+  try {
+    const json = (await getJson(
+      `https://v3-cinemeta.strem.io/meta/series/${encodeURIComponent(imdbId)}.json`,
+      { Accept: 'application/json' },
+      f,
+    )) as { meta?: { videos?: { season?: unknown; episode?: unknown; number?: unknown }[] } };
+    const videos = json.meta?.videos;
+    if (!Array.isArray(videos) || videos.length === 0) return undefined;
+    return videos.some(
+      (x) => x.season === season && (x.episode === episode || x.number === episode),
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Build the lazy title resolver used when ID/hash searches find nothing.
  * Order: the playing file's name (best release match), then metadata titles.
  */

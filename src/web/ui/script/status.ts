@@ -104,7 +104,7 @@ const renderStop = (items, searching, listening) => {
 const epText = (x) => x && x.season !== undefined && x.episode !== undefined ? f(T.qSeasonEp, {s: x.season, e: x.episode}) : '';
 const renderNow = (items, bs, exact, dl) => {
   const cur = items.find((x) => x.state === 'running') || items.find((x) => x.state === 'pending');
-  const who = cur || bs || exact || dl;
+  const who = cur || bs || exact || (cardEmpty ? null : dl);
   $('st-now').classList.toggle('hidden', !who);
   $('st-now').classList.toggle('flex', !!who);
   if (who) { $('st-now-title').textContent = who.title; $('st-now-ep').textContent = epText(who); }
@@ -113,7 +113,7 @@ const renderNow = (items, bs, exact, dl) => {
   $('st-next').classList.toggle('flex', !!next);
   if (next) $('st-next-text').textContent = next.title + (epText(next) ? ' · ' + epText(next) : '');
   // When nothing is running, the name is already in the big lines.
-  $('st-delivered').classList.toggle('hidden', !dl || !!who);
+  $('st-delivered').classList.toggle('hidden', !dl || !!who || cardEmpty);
 };
 const backgroundAct = async (action) => { try { await post('/api/background/' + action); } catch { /* shown on the next refresh */ } refreshStatus(); };
 // Cancel stops everything: the job, the search inside the video and the sound check.
@@ -145,6 +145,94 @@ if ($('st-quota-ack')) $('st-quota-ack').onclick = () => {
   $('st-quota-hint').classList.replace('flex', 'hidden');
   const osRow = document.querySelector('[data-check-row="opensubtitles"][data-base]');
   if (osRow) { osRow.dataset.quotaAck = osRow.dataset.quota || ''; paintRow(osRow); paintQuotaTag(osRow); }
+};
+// "Translate the next episode?" and clearing the card. The card clears itself after 5 quiet minutes
+// (no work, no open question); the X clears it at once. What was cleared is remembered by a key of
+// the content, so a page reload does not bring it back, but any new content does.
+const CLEAR_AFTER_MS = 5 * 60000;
+const NEXT_NOTE_MS = 8000;
+let clearedKey = '';
+try { clearedKey = localStorage.getItem('cardClearedKey') || ''; } catch { /* no storage: it just shows again */ }
+let seenKey = '';
+let lastChangeAt = Date.now();
+let cardKey = '';
+let cardEmpty = false; // the card shows its empty look (cleared, or nothing yet)
+let lastNextMode = '';
+let nextNote = null; // a short answer under the card: {text, link, until}
+const setVisible = (id, on, flex) => { $(id).classList.toggle('hidden', !on); if (flex) $(id).classList.toggle('flex', on); };
+const nextAnswer = async (action, never) => {
+  for (const id of ['nx-yes', 'nx-no', 'nx-retry', 'nx-close']) $(id).disabled = true;
+  try { await post('/api/next/' + action, {never: !!never}); } catch { /* shown on the next refresh */ }
+  for (const id of ['nx-yes', 'nx-no', 'nx-retry', 'nx-close']) $(id).disabled = false;
+  refreshStatus();
+};
+$('nx-yes').addEventListener('click', () => {
+  if ($('nx-never').checked) nextNote = {text: T.nextDeclinedNever, link: true, until: Date.now() + NEXT_NOTE_MS};
+  nextAnswer('accept', $('nx-never').checked);
+});
+$('nx-no').addEventListener('click', () => {
+  const never = $('nx-never').checked;
+  nextNote = {text: never ? T.nextDeclinedNever : T.nextDeclined, link: never, until: Date.now() + NEXT_NOTE_MS};
+  nextAnswer('decline', never);
+});
+$('nx-retry').addEventListener('click', () => nextAnswer('retry'));
+$('nx-close').addEventListener('click', () => nextAnswer('dismiss'));
+$('st-clear-btn').addEventListener('click', () => {
+  clearedKey = cardKey;
+  try { localStorage.setItem('cardClearedKey', clearedKey); } catch { /* not saved */ }
+  refreshStatus();
+});
+// Paints the "next episode" box and the empty (cleared or nothing yet) look of the main card.
+const renderCard = (r, p, dl, bs) => {
+  const ne = r.nextEpisode;
+  // Settings follows the server (for example after "don't offer again"), only when the server's value changed.
+  if (r.nextMode !== lastNextMode) { lastNextMode = r.nextMode; if (typeof showNextMode === 'function' && r.nextMode) showNextMode(r.nextMode); }
+  const open = !!ne && (ne.state === 'offer' || ne.state === 'working' || ne.state === 'failed');
+  // A failure (or a retry waiting) is never hidden by clearing the card.
+  const failing = r.state === 'error' || (r.autoRetryInSec !== null && r.autoRetryInSec !== undefined);
+  const busy = r.running > 0 || r.paused || !!bs || !!r.exactComing || open || failing || (r.queue || []).length > 0;
+  cardKey = (r.lastRequest ? r.lastRequest.at : 0) + '|' + (p ? p.total + ':' + p.done : '') + '|' + (ne ? ne.state + ne.episode : '');
+  if (cardKey !== seenKey) { seenKey = cardKey; lastChangeAt = Date.now(); }
+  const hasContent = !!p || !!dl;
+  if (!busy && hasContent && cardKey !== clearedKey && Date.now() - lastChangeAt > CLEAR_AFTER_MS) {
+    clearedKey = cardKey;
+    try { localStorage.setItem('cardClearedKey', clearedKey); } catch { /* not saved */ }
+  }
+  const cleared = !busy && hasContent && cardKey === clearedKey;
+  const empty = cleared || (!hasContent && !busy && r.state !== 'error');
+  const canClear = hasContent && !cleared && !busy;
+  setVisible('st-clear-btn', canClear, false);
+  $('st-clear-btn').classList.toggle('inline-grid', canClear);
+  $('st-progress').parentElement.classList.toggle('hidden', empty);
+  $('st-size').parentElement.parentElement.classList.toggle('hidden', empty);
+  setVisible('st-empty-hint', empty, false);
+  cardEmpty = empty;
+  if (empty) {
+    $('st-state').textContent = T.stWaiting;
+    $('st-dot').className = 'h-2.5 w-2.5 rounded-full bg-warm-mu';
+    $('st-progress-text').textContent = T.stReadyNext;
+    $('st-progress-eta').textContent = '';
+    for (const id of ['st-delivered', 'st-sync']) { $(id).classList.add('hidden'); $(id).classList.remove('flex'); }
+    for (const id of ['st-chips']) { $(id).classList.add('hidden'); $(id).classList.remove('flex'); }
+    $('sync-now-btn').classList.add('hidden');
+  }
+  // The question, the failure, or a short answer.
+  const showOffer = !!ne && ne.state === 'offer';
+  const showFail = !!ne && ne.state === 'failed';
+  let info = '';
+  let link = false;
+  if (!empty && ne && ne.state === 'ready') info = f(T.nextReady, {n: ne.episode});
+  else if (!empty && nextNote && Date.now() < nextNote.until) { info = nextNote.text; link = nextNote.link; }
+  if (showOffer) $('nx-q').textContent = f(T.nextOfferQ, {n: ne.episode});
+  if (showFail) $('nx-fail-q').textContent = f(T.nextFailQ, {n: ne.episode});
+  if (!showOffer) $('nx-never').checked = false;
+  setVisible('nx-offer', showOffer, true);
+  setVisible('nx-fail', showFail, true);
+  setVisible('nx-info', !!info && !showOffer && !showFail, true);
+  $('nx-info-text').textContent = info;
+  $('nx-settings').classList.toggle('hidden', !link);
+  const anyBox = showOffer || showFail || (!!info);
+  setVisible('nx-box', anyBox, true);
 };
 const refreshStatus = async () => {
   try {
@@ -258,6 +346,7 @@ const refreshStatus = async () => {
     else if (stRow && lr && (stRow.dataset.base === 'idle' || stRow.dataset.base === 'wait')) show('dr-stremio', true, f(T.stremioOk, {ago: agoText(lr.at)}));
     else if (stRow && !lr && (stRow.dataset.base === 'idle' || stRow.dataset.base === 'wait')) ckWait(stRow, T.stremioWait);
     if (subdlOn) $('st-subdl-text').textContent = f(T.stSubdlCount, {n: r.subdlDownloads || 0});
+    renderCard(r, p, dl, bs);
     renderQueue(r.queue || []);
     renderStop(r.queue || [], r.exactComing, bs);
     renderNow(r.queue || [], bs, r.exactComing, dl);

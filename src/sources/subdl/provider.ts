@@ -14,9 +14,10 @@ import { extractZipEntry, readZipEntries } from '../zip';
 
 /**
  * SubDL (subdl.com): a second place to look for subtitles when OpenSubtitles has nothing or its
- * daily downloads are used up. Free API key; subtitles come as small zip files.
+ * daily downloads are used up. Free API key, API v2: the key travels only in a request header, and
+ * downloads need no key at all. A result is a small zip, often with its files also listed one by one.
  */
-export const SUBDL_API_URL = 'https://api.subdl.com/api/v1';
+export const SUBDL_API_URL = 'https://api.subdl.com/api/v2';
 export const SUBDL_DOWNLOAD_URL = 'https://dl.subdl.com';
 
 const MAX_ZIP_BYTES = 12 * 1024 * 1024; // a season pack holds one file per episode
@@ -41,6 +42,16 @@ interface RawSubtitle {
   full_season?: unknown;
   hi?: unknown;
   language?: unknown;
+  unpack_files?: unknown;
+}
+
+/** One file inside a result's archive. */
+interface RawFile {
+  name?: unknown;
+  season?: unknown;
+  episode?: unknown;
+  format?: unknown;
+  url?: unknown;
 }
 
 interface RawResponse {
@@ -49,8 +60,54 @@ interface RawResponse {
   subtitles?: RawSubtitle[];
 }
 
+interface WantedEpisode {
+  season: number | undefined;
+  episode: number | undefined;
+}
+
 /** SubDL asks for upper-case language codes, e.g. "EN". */
 const apiLanguage = (code: string): string => code.split('-')[0]!.toUpperCase();
+
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/**
+ * The path of a download link without its query: SubDL puts the caller's API key there, and it must
+ * never be stored, cached or sent on to the download host.
+ */
+function safePath(url: unknown): string | undefined {
+  const path = textOf(url).split(/[?#]/)[0]!;
+  return DOWNLOAD_PATH.test(path) ? path : undefined;
+}
+
+/** A real number (SubDL uses 0 or null for "unknown") that is not the wanted one. */
+const isOtherNumber = (got: unknown, wanted: number | undefined): boolean =>
+  typeof got === 'number' && got > 0 && wanted !== undefined && got !== wanted;
+
+const listedFiles = (raw: unknown): RawFile[] =>
+  Array.isArray(raw) ? raw.filter((f): f is RawFile => typeof f === 'object' && f !== null) : [];
+
+const isSrtFile = (f: RawFile): boolean =>
+  textOf(f.format).toLowerCase() === 'srt' || /\.srt$/i.test(textOf(f.name));
+
+/** The one listed file to take, or nothing when the whole archive has to be opened instead. */
+function pickListedFile(
+  files: RawFile[],
+  wanted: WantedEpisode | undefined,
+  pack: boolean,
+): RawFile | undefined {
+  if (!pack && files.length === 1) return files[0];
+  const episode = wanted?.episode;
+  if (episode === undefined) return;
+  const numbered = files.find(
+    (f) => f.episode === episode && !isOtherNumber(f.season, wanted?.season),
+  );
+  if (numbered) return numbered;
+  // SubDL leaves the numbers of some files empty: their names carry them.
+  const unnumbered = files
+    .filter((f) => !(typeof f.episode === 'number' && f.episode > 0))
+    .map((file) => ({ name: textOf(file.name), file }));
+  return pickEpisodeEntry(unnumbered, wanted?.season, episode)?.file;
+}
 
 export class SubdlProvider implements SourceSubtitleProvider {
   private readonly fetchImpl: typeof fetch;
@@ -71,11 +128,8 @@ export class SubdlProvider implements SourceSubtitleProvider {
       return { ...base, ok: false, code: 'CONFIGURATION_INVALID', message: 'Missing SubDL key.' };
     }
     try {
-      // A one-result search: SubDL answers 401/403 to a bad key and 200 to a good one.
-      const res = await this.fetchImpl(
-        `${SUBDL_API_URL}/subtitles?api_key=${encodeURIComponent(this.opts.apiKey)}&film_name=test&languages=EN&subs_per_page=1`,
-        { signal: AbortSignal.timeout(this.timeoutMs) },
-      );
+      // The account call: 401/403 to a bad key, 200 to a good one, and it uses no search quota.
+      const res = await this.request('/me');
       if (res.status === 401 || res.status === 403) {
         return { ...base, ok: false, code: 'INVALID_API_KEY', message: 'SubDL rejected the key.' };
       }
@@ -91,14 +145,18 @@ export class SubdlProvider implements SourceSubtitleProvider {
     }
   }
 
+  /** An API call (never a download): the key goes in the header, not in the address. */
+  private request(path: string): Promise<Response> {
+    return this.fetchImpl(`${SUBDL_API_URL}${path}`, {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${this.opts.apiKey}` },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+  }
+
   private async getJson(params: URLSearchParams): Promise<RawResponse | undefined> {
-    params.set('api_key', this.opts.apiKey);
     let res: Response;
     try {
-      res = await this.fetchImpl(`${SUBDL_API_URL}/subtitles?${params.toString()}`, {
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(this.timeoutMs),
-      });
+      res = await this.request(`/subtitles/search?${params.toString()}`);
     } catch {
       return undefined;
     }
@@ -128,11 +186,12 @@ export class SubdlProvider implements SourceSubtitleProvider {
     const isSeries = v.type === 'series';
     base.set('type', isSeries ? 'tv' : 'movie');
     if (isSeries) {
-      if (season !== undefined) base.set('season_number', String(season));
-      if (episode !== undefined) base.set('episode_number', String(episode));
+      // These exact names: SubDL silently ignores season_number and returns other episodes.
+      if (season !== undefined) base.set('season', String(season));
+      if (episode !== undefined) base.set('episode', String(episode));
     }
+    // No `hi` parameter: in API v2 it keeps only hearing-impaired subtitles.
     base.set('subs_per_page', '30');
-    base.set('hi', '1');
 
     const out: SubtitleCandidate[] = [];
     // One request per language, so each result's language is known for certain.
@@ -160,45 +219,34 @@ export class SubdlProvider implements SourceSubtitleProvider {
   private candidate(
     s: RawSubtitle,
     language: string,
-    wanted: { season: number | undefined; episode: number | undefined } | undefined,
+    wanted: WantedEpisode | undefined,
   ): SubtitleCandidate | undefined {
-    // SubDL appends the caller's api_key to the link of some results (season packs): only the path
-    // is kept, so the key is never stored, cached or sent on to the download host.
-    const path = typeof s.url === 'string' ? s.url.split(/[?#]/)[0] : undefined;
-    if (path === undefined || !DOWNLOAD_PATH.test(path)) return;
+    const archive = safePath(s.url);
+    const ids = /(\d+)-(\d+)/.exec(archive ?? '');
+    if (!archive || !ids) return;
     const pack = s.full_season === true;
     // A season pack is used only for a known episode, and only when the user allows it.
     if (pack && (this.opts.seasonPacks === false || wanted?.episode === undefined)) return;
-    const wantedEpisode = wanted?.episode;
-    if (
-      !pack &&
-      wantedEpisode !== undefined &&
-      typeof s.episode === 'number' &&
-      s.episode > 0 &&
-      s.episode !== wantedEpisode
-    ) {
-      return;
-    }
-    const ids = /(\d+)-(\d+)/.exec(path);
-    if (!ids) return;
-    const fileName =
-      typeof s.name === 'string'
-        ? s.name
-        : typeof s.release_name === 'string'
-          ? s.release_name
-          : '';
+    if (isOtherNumber(s.season, wanted?.season)) return;
+    if (!pack && isOtherNumber(s.episode, wanted?.episode)) return;
+    const files = listedFiles(s.unpack_files);
+    const srtFiles = files.filter(isSrtFile);
+    // The files are listed and none is an .srt: downloading it could only fail.
+    if (files.length > 0 && srtFiles.length === 0) return;
+    // A listed file downloads as plain text; without one the zip is opened after the download.
+    const direct = safePath(pickListedFile(srtFiles, wanted, pack)?.url);
     return {
       fileId: Number(ids[2]),
       language,
-      fileName,
+      fileName: textOf(s.release_name) || textOf(s.name),
       downloadCount: 0,
       rating: 0,
       hashMatch: false,
       hearingImpaired: s.hi === true,
       machineTranslated: false,
       provider: 'subdl',
-      downloadPath: path,
-      ...(pack && wanted
+      downloadPath: direct ?? archive,
+      ...(!direct && pack && wanted
         ? {
             pack,
             ...(wanted.season !== undefined ? { season: wanted.season } : {}),
@@ -226,8 +274,14 @@ export class SubdlProvider implements SourceSubtitleProvider {
     const bytes = Buffer.from(await res.arrayBuffer());
     if (bytes.length > MAX_ZIP_BYTES) throw new AppError('SOURCE_FILE_TOO_LARGE');
 
+    if (bytes.subarray(0, 4).toString('latin1') === 'Rar!') {
+      throw new AppError('UNSUPPORTED_SUBTITLE_FORMAT', 'rar archive');
+    }
     let file: Buffer = bytes;
-    let fileName = candidate.fileName;
+    // A listed file arrives as it is: its name is the release name, which may lack the extension.
+    let fileName = /\.srt$/i.test(candidate.fileName)
+      ? candidate.fileName
+      : `${candidate.fileName}.srt`;
     if (bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b) {
       try {
         const entries = readZipEntries(bytes);

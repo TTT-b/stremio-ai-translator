@@ -73,6 +73,11 @@ describe('muxArgs', () => {
     expect(args).toContain('default');
     expect(args.at(-1)).toBe('out.mkv');
   });
+
+  it('names the subtitle track "TTT Sub" in both the MKV and the MP4 copy', () => {
+    expect(muxArgs('in.mkv', 'sub.srt', 'out.mkv', 'he')).toContain('title=TTT Sub');
+    expect(mp4Args('in.mkv', 'sub.srt', 'out.mp4', 'he', {})).toContain('title=TTT Sub');
+  });
 });
 
 describe('muxSubtitle', () => {
@@ -116,6 +121,42 @@ describe('muxSubtitle', () => {
     });
     await expect(failing).rejects.toMatchObject({ code: 'FAILED' });
     expect(existsSync(file.replace('.mp4', '.heb.mkv'))).toBe(false);
+  });
+
+  it('keeps a file the user chose to replace when ffmpeg fails', async () => {
+    const file = video();
+    const target = join(tmp(), 'Chosen.mkv');
+    writeFileSync(target, 'old');
+    await expect(
+      muxSubtitle({
+        ffmpeg: 'ffmpeg',
+        video: file,
+        output: target,
+        srt: 'x',
+        language: 'he',
+        run: async (_f, args) => {
+          writeFileSync(args.at(-1) as string, 'half');
+          throw new Error('boom');
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'FAILED' });
+    expect(readFileSync(target, 'utf8')).toBe('old');
+  });
+
+  it('replaces an existing chosen file when ffmpeg succeeds', async () => {
+    const file = video();
+    const target = join(tmp(), 'Chosen.mkv');
+    writeFileSync(target, 'old');
+    const out = await muxSubtitle({
+      ffmpeg: 'ffmpeg',
+      video: file,
+      output: target,
+      srt: 'x',
+      language: 'he',
+      run: async (_f, args) => writeFileSync(args.at(-1) as string, 'new'),
+    });
+    expect(out).toBe(target);
+    expect(readFileSync(target, 'utf8')).toBe('new');
   });
 
   it('says so when ffmpeg is missing', async () => {
@@ -178,9 +219,50 @@ describe('MP4 copy (for iPad, iPhone and phones)', () => {
   ].join('\n');
   const after = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
 
-  it('reads the first video and audio codec from what ffmpeg prints', () => {
-    expect(parseCodecs(stderr)).toEqual({ video: 'hevc', audio: 'aac' });
+  it('reads the first video and audio codec, and the other audio tracks, from what ffmpeg prints', () => {
+    expect(parseCodecs(stderr)).toEqual({
+      video: 'hevc',
+      audio: 'aac',
+      otherAudio: ['ac3'],
+      subs: ['subrip'],
+    });
     expect(parseCodecs('nothing useful')).toEqual({});
+  });
+
+  it('converts all audio to AAC when any audio track is one a phone cannot play from an MP4', () => {
+    const safe = mp4Args('in.mkv', 's.srt', 'o.mp4', 'he', { audio: 'aac', otherAudio: ['ac3'] });
+    expect(after(safe, '-c:a')).toBe('copy');
+    const flac = mp4Args('in.mkv', 's.srt', 'o.mp4', 'he', { audio: 'aac', otherAudio: ['flac'] });
+    expect(after(flac, '-c:a')).toBe('aac');
+  });
+
+  it('turns MP4 text subtitles into SRT for the MKV, leaves out teletext, and falls back to SRT without a track list', () => {
+    const args = muxArgs('in.mp4', 's.srt', 'o.mkv', 'he', {
+      subs: ['mov_text', 'dvb_teletext', 'ass'],
+    });
+    expect(args.filter((a) => a.startsWith('0:s'))).toEqual(['0:s:0', '0:s:2']);
+    expect(after(args, '-c:s:1')).toBe('srt');
+    const blind = muxArgs('in.mkv', 's.srt', 'o.mkv', 'he');
+    expect(after(blind, '-c:s')).toBe('srt');
+    expect(blind).toContain('0:s?');
+  });
+
+  it("keeps the video's own subtitles untouched in the MKV copy and makes only the new one default", () => {
+    const args = muxArgs('in.mkv', 'sub.srt', 'out.mkv', 'he', {
+      subs: ['ass', 'hdmv_pgs_subtitle'],
+    });
+    expect(args.slice(args.indexOf('-c:s'), args.indexOf('-c:s') + 4)).toEqual([
+      '-c:s',
+      'copy',
+      '-c:s:0',
+      'srt',
+    ]);
+    expect(args.slice(args.indexOf('-disposition:s'), args.indexOf('-disposition:s') + 4)).toEqual([
+      '-disposition:s',
+      '0',
+      '-disposition:s:0',
+      'default',
+    ]);
   });
 
   it('puts the subtitle first as mov_text, drops other subtitle tracks, tags HEVC as hvc1', () => {
@@ -277,7 +359,8 @@ describe('progress reading', () => {
       srt: '1\n00:00:01,000 --> 00:00:02,000\nHi\n',
       language: 'he',
       onProgress: (p) => seen.push(p.doneSec),
-      run: async (_f, _a, _s, onProgress) => {
+      run: async (_f, args, _s, onProgress) => {
+        writeFileSync(args.at(-1) as string, 'muxed');
         onProgress?.({ doneSec: 5, totalSec: 10, bytes: 100 });
       },
     });

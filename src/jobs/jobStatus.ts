@@ -4,6 +4,7 @@
  * back.
  */
 import { combineEta, estimateTranslateSec } from './eta';
+import type { NextEpisodeView } from './nextOffer';
 import {
   videoKey,
   SYNC_ETA_MIN_PERCENT,
@@ -87,6 +88,10 @@ export interface JobStats {
   /** Seconds until the app restarts a failed translation by itself (daily limit, busy AI), else null. */
   autoRetryInSec: number | null;
   queue: QueueItem[];
+  /** The "translate the next episode?" question, and what became of a yes; null when there is none. */
+  nextEpisode: NextEpisodeView | null;
+  /** The "Next episode" choice in force (Settings > Translation). */
+  nextMode: 'ask' | 'auto' | 'off';
 }
 
 /** What the user can still act on, one line per episode: waiting for approval, queued or running. */

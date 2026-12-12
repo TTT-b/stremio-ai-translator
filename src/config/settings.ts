@@ -20,7 +20,10 @@ const settingsSchema = z.object({
   /** Developer settings (Settings > Developers). */
   seasonPacks: z.boolean().optional(),
   preferTranslation: z.boolean().optional(),
+  /** Old developer switch; read only, to bring users of "translate the next episode ahead" along. */
   prefetchNext: z.boolean().optional(),
+  /** What to do when an episode is done: ask to translate the next one, do it by itself, or nothing. */
+  nextEpisode: z.enum(['ask', 'auto', 'off']).optional(),
   soundCheck: z.enum(['background', 'wait', 'off']).optional(),
   embeddedWaitSec: z.number().int().min(0).max(120).optional(),
   embeddedMaxEtaSec: z.number().int().min(0).max(600).optional(),
@@ -75,8 +78,18 @@ export function writeSettings(settings: Settings, path = DEFAULT_SETTINGS_PATH):
   renameSync(tmp, path);
 }
 
+/**
+ * The "next episode" choice in force. A user who had switched the old developer setting "translate
+ * the next episode ahead" on keeps getting that (it becomes "auto"); everyone else is asked.
+ */
+export function nextEpisodeMode(config: Config, settings: Settings): 'ask' | 'auto' | 'off' {
+  if (settings.nextEpisode) return settings.nextEpisode;
+  return (settings.prefetchNext ?? config.prefetchNext) ? 'auto' : config.nextEpisode;
+}
+
 /** Environment config with settings.json overrides applied. */
 export function effectiveConfig(config: Config, settings: Settings): Config {
+  const nextEpisode = nextEpisodeMode(config, settings);
   return {
     ...config,
     targetLanguage: settings.targetLanguage ?? config.targetLanguage,
@@ -86,7 +99,8 @@ export function effectiveConfig(config: Config, settings: Settings): Config {
     partialSubtitles: settings.partialSubtitles ?? config.partialSubtitles,
     seasonPacks: settings.seasonPacks ?? config.seasonPacks,
     preferTranslation: settings.preferTranslation ?? config.preferTranslation,
-    prefetchNext: settings.prefetchNext ?? config.prefetchNext,
+    nextEpisode,
+    prefetchNext: nextEpisode === 'auto',
     soundCheck: settings.soundCheck ?? config.soundCheck,
     embeddedWaitSec: settings.embeddedWaitSec ?? config.embeddedWaitSec,
     embeddedMaxEtaSec: settings.embeddedMaxEtaSec ?? config.embeddedMaxEtaSec,

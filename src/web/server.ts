@@ -326,7 +326,6 @@ export function createApp(deps: ServerDeps): express.Express {
       soundCheck: c.soundCheck,
       seasonPacks: c.seasonPacks,
       preferTranslation: c.preferTranslation,
-      prefetchNext: c.prefetchNext,
       embeddedWaitSec: c.embeddedWaitSec,
       embeddedMaxEtaSec: c.embeddedMaxEtaSec,
       sources: [
@@ -368,6 +367,7 @@ export function createApp(deps: ServerDeps): express.Express {
         embeddedSubtitles: c.embeddedSubtitles,
         cleanSubtitles: c.cleanSubtitles,
         translationMode: c.translationMode,
+        nextEpisode: c.nextEpisode,
         openSubtitlesKeyConfigured: c.openSubtitlesApiKey !== '',
         subdlKeyConfigured: c.subdlApiKey !== '',
         jimakuKeyConfigured: c.jimakuApiKey !== '',
@@ -537,6 +537,33 @@ export function createApp(deps: ServerDeps): express.Express {
     res.json({ ok: done });
   });
 
+  // "Translate the next episode?" on the main card. Body: { never?: boolean } - "don't offer again"
+  // turns the Next episode setting off (it can be turned back on in Settings > Translation).
+  app.post('/api/next/:action', (req, res) => {
+    const action = req.params.action;
+    const never = (req.body as { never?: unknown } | undefined)?.never === true;
+    if (action !== 'accept' && action !== 'decline' && action !== 'retry' && action !== 'dismiss') {
+      res.status(400).json({ ok: false, message: 'Invalid request.' });
+      return;
+    }
+    const done =
+      action === 'accept' ? jobs.acceptNext() : action === 'retry' ? jobs.retryNext() : true;
+    if (action === 'decline' || action === 'dismiss') jobs.clearNext();
+    if (never && ((action === 'accept' && done) || action === 'decline')) {
+      try {
+        writeSettings(
+          { ...readSettings(deps.settingsPath), nextEpisode: 'off' },
+          deps.settingsPath,
+        );
+      } catch {
+        res.status(500).json({ ok: false, message: 'Could not save the setting.' });
+        return;
+      }
+    }
+    logger.info({ stage: 'API', action, never, done }, 'next episode answer');
+    res.json({ ok: done });
+  });
+
   // The Open Stremio button: starts the Stremio app through its stremio:// link type.
   app.post('/api/open-stremio', async (_req, res) => {
     const result = await (deps.openStremio ?? openStremio)();
@@ -552,13 +579,6 @@ export function createApp(deps: ServerDeps): express.Express {
   });
 
   // "Sync by sound": listen to the video of the latest subtitle and move it onto the speech.
-  // The Stop button of the sound check: the check listens until it is done or the user stops it.
-  app.post('/api/sync-stop', (_req, res) => {
-    const stopped = jobs.stopSync();
-    logger.info({ stage: 'API', stopped }, 'sync stop');
-    res.json({ ok: stopped });
-  });
-
   // Skip / Cancel after the subtitle was delivered: Skip ends only the search inside the video,
   // Cancel ends that and the sound check too.
   app.post('/api/background/skip', (_req, res) => {
@@ -840,7 +860,7 @@ export function createApp(deps: ServerDeps): express.Express {
       `AI provider: ${c.aiProvider} (key set: ${yes(c.aiApiKey !== '')})`,
       `OpenSubtitles key / login set: ${yes(c.openSubtitlesApiKey !== '')} / ${yes(c.openSubtitlesUsername !== '' && c.openSubtitlesPassword !== '')}`,
       `SubDL / Jimaku key set: ${yes(c.subdlApiKey !== '')} / ${yes(c.jimakuApiKey !== '')}`,
-      `sources in use: ${sourceOrderFrom(readSettings(deps.settingsPath)).join(' > ')}, season packs: ${yes(c.seasonPacks)}, next episode ahead: ${yes(c.prefetchNext)}`,
+      `sources in use: ${sourceOrderFrom(readSettings(deps.settingsPath)).join(' > ')}, season packs: ${yes(c.seasonPacks)}, next episode: ${c.nextEpisode}`,
       `sound check: ${c.soundCheck}, wait for the video's own subtitle: ${c.embeddedWaitSec} s, skip it above ${c.embeddedMaxEtaSec} s`,
       `translation mode: ${c.translationMode}`,
       `target language: ${c.targetLanguage}, dual: ${yes(c.dualSubtitles)}, embedded subtitles: ${yes(c.embeddedSubtitles)}`,

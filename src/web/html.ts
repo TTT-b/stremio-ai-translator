@@ -32,6 +32,8 @@ export interface StatusPageData {
   cleanSubtitles?: boolean;
   /** auto: translate right away. ask: wait for the user's OK first. */
   translationMode?: 'auto' | 'ask';
+  /** When an episode is done: ask about the next one, translate it by itself, or do nothing. */
+  nextEpisode?: 'ask' | 'auto' | 'off';
   /** Which subtitle source is asked first. */
   subtitleSource?: 'opensubtitles' | 'subdl' | 'jimaku';
   /** Developer test mode is on (made-up subtitles, pretend AI). */
@@ -42,7 +44,6 @@ export interface StatusPageData {
     soundCheck: 'background' | 'wait' | 'off';
     seasonPacks: boolean;
     preferTranslation: boolean;
-    prefetchNext: boolean;
     embeddedWaitSec: number;
     embeddedMaxEtaSec: number;
     /** Every source, the ones in use first (in order), then the ones switched off. */

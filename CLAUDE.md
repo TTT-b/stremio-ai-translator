@@ -21,6 +21,7 @@
 
 - One small task at a time. Do not add features that were not asked for; ask first.
 - Finish a task, then end the conversation: update docs/internal/HANDOFF.md and suggest a fresh session.
+- If the user says "ממשיכים עבודה" and `docs/internal/RESUME.md` exists: read it once, follow it, update HANDOFF.md, then delete it and this line.
 - For any UI change, first describe the screen and the user's click path in plain words
   and wait for the user's OK before coding.
 - Keep state in the branch and docs/internal/HANDOFF.md, not in the chat.

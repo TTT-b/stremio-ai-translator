@@ -12,6 +12,7 @@ import {
   stripForeignScripts,
 } from '../subtitles/validate';
 import { namesForRequest, type GlossaryNames } from './glossary';
+import { buildNameList } from './nameList';
 import type { TokenUsage, TranslateChunkResult, TranslationProvider } from './provider';
 import { withRetry } from './retry';
 
@@ -775,24 +776,75 @@ export function assembleCues(
   });
 }
 
+/**
+ * Makes the file's name list (see nameList.ts) and returns the options with it added to the
+ * glossary; names from earlier episodes win. Any failure keeps the options as they were: the list
+ * is a help, never a reason to fail the job.
+ */
+async function withNameList(
+  cues: Cue[],
+  provider: TranslationProvider,
+  opts: PipelineOptions,
+  throttle: Throttle,
+  usage: TokenUsage,
+): Promise<PipelineOptions> {
+  if (opts.isCancelled?.()) throw new CancelledError();
+  const once: PipelineOptions = { ...opts, maxTransientAttempts: 1 };
+  try {
+    const list = await buildNameList({
+      cues,
+      targetLanguageCode: opts.targetLanguageCode,
+      known: opts.glossary,
+      ask: async (names) => {
+        const none: Chunk = { number: 0, cues: [], context: [], upcoming: [] };
+        const reply = await askModel(
+          provider,
+          names.map((n) => ({ id: n.id, text: n.name })),
+          names.flatMap((n) => n.examples),
+          none,
+          once,
+          throttle,
+          opts.logger,
+        );
+        usage.inputTokens += reply.usage?.inputTokens ?? 0;
+        usage.outputTokens += reply.usage?.outputTokens ?? 0;
+        return reply.translations;
+      },
+    });
+    opts.logger.info({ stage: 'CHUNK', names: Object.keys(list).length }, 'name list made');
+    return Object.keys(list).length === 0
+      ? opts
+      : { ...opts, glossary: { ...list, ...opts.glossary } };
+  } catch (err) {
+    if (err instanceof CancelledError) throw err;
+    opts.logger.warn({ stage: 'CHUNK' }, 'name list skipped');
+    return opts;
+  }
+}
+
 /** Translate a parsed subtitle file. Timestamps and cue order come from the source, never the AI. */
 export async function translateSubtitle(
   source: SubtitleFile,
   provider: TranslationProvider,
-  opts: PipelineOptions,
+  baseOpts: PipelineOptions,
 ): Promise<PipelineResult> {
-  const chunks = chunkCues(source.cues, opts.chunkSize);
-  opts.logger.info(
+  const chunks = chunkCues(source.cues, baseOpts.chunkSize);
+  baseOpts.logger.info(
     {
       stage: 'CHUNK',
       cues: source.cues.length,
       chunks: chunks.length,
-      concurrency: opts.concurrency,
+      concurrency: baseOpts.concurrency,
     },
     'starting translation',
   );
 
-  const throttle = createThrottle(opts);
+  const throttle = createThrottle(baseOpts);
+  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+  const opts =
+    chunks.length > 1
+      ? await withNameList(source.cues, provider, baseOpts, throttle, usage)
+      : baseOpts;
   let doneCues = 0;
   opts.onProgress?.(0, source.cues.length);
   const finished = new Map<number, { translations: ChunkCue[] }>();
@@ -832,7 +884,6 @@ export async function translateSubtitle(
   );
 
   const byId = new Map<string, string>();
-  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
   for (const r of results) {
     for (const t of r.translations) byId.set(t.id, t.text);
     usage.inputTokens += r.usage.inputTokens;

@@ -65,7 +65,7 @@ The app tries to give a subtitle in the user's language. Best first:
    - English wins over Japanese; a single episode wins over a season pack.
 4. **Translation by AI** (Gemini, Claude or OpenAI, chosen by the key) when the winner is not in
    the user's language. Speaker names and sound notes are removed first. Time stamps never go
-   through the AI. The result is checked line by line before it is saved.
+   through the AI. For a file that is translated in 2 or more parts, the app first asks the AI once for the spelling of the names that come back (for example "תומר" every time, not "טומר" in one part), and gives that list to every part; names learned from earlier episodes of the series take priority, and if the list cannot be made the translation goes on without it. The result is checked line by line before it is saved.
 
 **Timing check after the choice.** A downloaded subtitle may be off. The app compares it with the
 video's own subtitle track, or else with the sound of the video, and moves it only when sure.
@@ -77,7 +77,7 @@ select it again. The "My subtitles" list labels timing as **exact**, **by speech
 
 ## 4. Screens and buttons, in plain words
 
-- **Setup wizard** (first run, or while a key is missing), 5 steps: AI key; OpenSubtitles;
+- **Setup wizard** (first run, or while a key is missing), 5 steps (6 in the desktop app, which adds "How should the app start?"): AI key; OpenSubtitles;
   language (and optional two-line subtitles: original above, translation below); test
   connections; install in Stremio. **Back / Continue** move between steps. A small underlined
   "Skip the wizard" link under the buttons asks to confirm (without the wizard the add-on does not
@@ -133,7 +133,9 @@ select it again. The "My subtitles" list labels timing as **exact**, **by speech
 - **OpenSubtitles quota:** a free account has 20 downloads a day. Everything downloaded is kept,
   so deleting a translation does not cost quota again. The "compare 3 subtitles" timing helper
   runs only when 30+ downloads are left.
-- **SubDL:** about 300 downloads a day. **Jimaku:** 25 requests a minute, files up to 2 MB.
+- **SubDL:** the limits of the user's SubDL plan (free plan checked December 2026: 2000 searches and
+  50 downloads a day for the account). The key is sent only in a request header, never in an
+  address, and downloads are made without it. **Jimaku:** 25 requests a minute, files up to 2 MB.
 - **AI quota and price** are controlled by the AI provider (Gemini has a free tier).
 - **Saved translations are deleted automatically 90 days** after they were made.
 - Video's own subtitle: wait about 15 s; skipped if reading it would take over 60 s. Picture
@@ -145,8 +147,16 @@ select it again. The "My subtitles" list labels timing as **exact**, **by speech
 
 ## 7. Optional behavior (off or on by choice)
 
-- **Ask before translating:** new requests wait in a queue with **Translate** / **Cancel**.
-- **Translate the next episode ahead** (developer setting, off by default).
+- **Translate only after I pick TTT Sub in Stremio** (Settings > Translation; the old "ask before translating"): new requests wait in a queue with **Translate** / **Cancel**, and the first pick shows a short "translating... choose again" subtitle.
+- **Next episode** (Settings > Translation, three choices): **Ask me** (default) - when an episode is
+  done the main card asks "Translate episode N now too?" with Yes / Not now and a "Don't offer again"
+  checkbox; **Automatic** - the next episode is translated in the background without asking (the old
+  developer switch, which is brought over as "Automatic"); **Off**. The question is only for series
+  whose next episode is known (when Cinemeta lists the episodes and it is not there, there is no
+  question), and it is unavailable while "translate only after I pick TTT Sub" is on. A failed try shows
+  "We couldn't translate episode N" with Try again. Each translated episode costs one translation.
+- **Main card clearing:** a small X clears the finished card; it also clears itself after 5 quiet minutes
+  (no work, no open question). The empty card says "Ready for the next episode".
 - **Always translate from English** (developer setting, off by default).
 - **Pause translation** from the tray.
 

@@ -100,6 +100,11 @@ describe('namesForRequest', () => {
     expect(namesForRequest(names, ['nothing'])).toEqual([]);
     expect(namesForRequest(undefined, ['Naruto'])).toEqual([]);
   });
+
+  it('drops names that share one spelling, since that spelling is a common word', () => {
+    const names = { Ainz: 'לורד', Lord: 'לורד', Shalltear: 'שאלטיר' };
+    expect(namesForRequest(names, ['Ainz, Lord and Shalltear'])).toEqual(['Shalltear = שאלטיר']);
+  });
 });
 
 describe('GlossaryStore', () => {

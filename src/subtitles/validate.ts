@@ -57,6 +57,21 @@ function foreignLettersFor(own: readonly CheckedScript[]): RegExp {
   return re;
 }
 
+/** True when the language is written in an alphabet that is checked (Hebrew, Arabic, Cyrillic...). */
+export function hasCheckedScript(targetLanguageCode: string): boolean {
+  return (TARGET_SCRIPTS[targetLanguageCode.toLowerCase()]?.length ?? 0) > 0;
+}
+
+/** True when every letter of the text belongs to the target language's own alphabet. */
+export function isInTargetScript(text: string, targetLanguageCode: string): boolean {
+  const own = TARGET_SCRIPTS[targetLanguageCode.toLowerCase()];
+  if (!own || own.length === 0) return true;
+  const letters = text.match(/\p{L}/gu) ?? [];
+  if (letters.length === 0) return false;
+  const re = new RegExp(`^[${own.map((x) => `\\p{Script=${x}}`).join('')}]$`, 'u');
+  return letters.every((ch) => re.test(ch));
+}
+
 /** Remove letters of foreign alphabets that the source line did not itself contain. */
 function stripForeign(sourceText: string, translated: string, own: readonly CheckedScript[]) {
   const out = translated.replace(foreignLettersFor(own), (run) =>

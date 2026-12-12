@@ -26,7 +26,6 @@ export function renderDrawer(c: UiCtx): string {
     soundCheck: 'background' as const,
     seasonPacks: true,
     preferTranslation: false,
-    prefetchNext: false,
     embeddedWaitSec: 15,
     embeddedMaxEtaSec: 180,
     sources: [
@@ -35,6 +34,18 @@ export function renderDrawer(c: UiCtx): string {
       { id: 'jimaku' as const, on: true, hasKey: d.jimakuKeyConfigured === true },
     ],
   };
+  /** "Next episode": one choice of three, saved at once. Unavailable while "translate only after I pick" is on. */
+  const nextMode = d.nextEpisode ?? 'ask';
+  const NEXT_OPTIONS = [
+    ['ask', 'nextAsk'],
+    ['auto', 'nextAuto'],
+    ['off', 'nextOff'],
+  ] as const;
+  const nextButtons = NEXT_OPTIONS.map(
+    ([mode, label]) =>
+      `<button type="button" role="radio" data-next="${mode}" aria-checked="${nextMode === mode}"${d.translationMode === 'ask' ? ' aria-disabled="true"' : ''} class="flex-1 rounded-[9px] px-2 py-1.5 text-[13px] font-semibold text-warm-mu transition hover:text-warm-tx focus:outline-none focus-visible:ring-2 focus-visible:ring-warm-ac/60 aria-checked:bg-warm-ac aria-checked:font-bold aria-checked:text-warm-on aria-checked:hover:text-warm-on">${tt(label)}</button>`,
+  ).join('');
+  const nextRow = `<div id="next-row" class="flex flex-col gap-1.5 p-4 transition${d.translationMode === 'ask' ? ' opacity-50' : ''}"><span class="flex items-center gap-1.5 text-sm font-semibold text-warm-tx">${tt('nextTitle')}<span id="next-new" class="hidden rounded-full bg-warm-ac px-1.5 text-[10px] font-bold text-warm-on">${tt('newBadge')}</span></span><span class="text-xs text-warm-mu">${tt('nextSub')}</span><div id="next-seg" role="radiogroup" aria-label="${tt('nextTitle')}" class="mt-1.5 flex gap-1 rounded-xl border border-warm-ln bg-warm-bg p-1">${nextButtons}</div><span id="next-desc" class="text-xs text-warm-mu">${tt(nextMode === 'auto' ? 'nextDescAuto' : nextMode === 'off' ? 'nextDescOff' : 'nextDescAsk')}</span><span id="next-lock" class="${d.translationMode === 'ask' ? '' : 'hidden '}text-xs font-semibold text-warm-ac">🔒 ${tt('nextLocked')}</span></div>`;
   const soundOptions = (['background', 'wait', 'off'] as const)
     .map(
       (m) =>
@@ -64,7 +75,6 @@ export function renderDrawer(c: UiCtx): string {
 <div><label class="${labelCls}" for="dev-emb-wait">${tt('devEmbWaitLabel')}</label><input class="${field}" id="dev-emb-wait" type="number" inputmode="numeric" min="0" max="120" dir="ltr" value="${dev.embeddedWaitSec}"><p class="mt-1 text-xs text-warm-mu">${tt('devEmbWaitHint')}</p></div>
 <div><label class="${labelCls}" for="dev-emb-eta">${tt('devEmbEtaLabel')}</label><input class="${field}" id="dev-emb-eta" type="number" inputmode="numeric" min="0" max="600" dir="ltr" value="${dev.embeddedMaxEtaSec}"><p class="mt-1 text-xs text-warm-mu">${tt('devEmbEtaHint')}</p></div>
 <div class="flex flex-col divide-y divide-warm-ln overflow-hidden rounded-2xl border border-warm-ln">${toggle('dev-packs', dev.seasonPacks, 'devPacksLabel', 'devPacksHint', true)}
-${toggle('dev-prefetch', dev.prefetchNext, 'devPrefetchLabel', 'devPrefetchHint', true)}
 ${toggle('dev-translate', dev.preferTranslation, 'devTranslateLabel', 'devTranslateHint', true)}</div>
 <div class="flex flex-col gap-2.5 border-t border-warm-ln pt-3.5"><div class="text-sm font-bold text-warm-tx">${tt('devOrderTitle')}</div><p class="text-xs text-warm-mu">${tt('devOrderHint')}</p>
 <ul id="dev-order" class="flex flex-col gap-2">${orderRows}</ul>
@@ -189,7 +199,8 @@ ${group(
 <div class="flex flex-col divide-y divide-warm-ln overflow-hidden rounded-2xl border border-warm-ln">${toggle('d-dual', d.dualSubtitles, 'dualLabel', undefined, true)}
 ${toggle('d-emb', d.embeddedSubtitles ?? true, 'embLabel', 'embHint', true)}
 ${toggle('d-clean', d.cleanSubtitles ?? true, 'cleanLabel', 'cleanHint', true)}
-${toggle('d-ask', d.translationMode === 'ask', 'askLabel', 'askHint', true)}</div>
+${toggle('d-ask', d.translationMode === 'ask', 'askLabel', 'askHint', true)}
+${nextRow}</div>
 ${srcPicker}`,
 )}
 ${d.aiConfigured && d.aiProvider ? renderModelPicker(c) : ''}

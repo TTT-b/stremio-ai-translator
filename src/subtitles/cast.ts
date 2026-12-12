@@ -56,8 +56,13 @@ function candidates(texts: string[]): Map<string, { male: number; female: number
       if (label) add(label);
     }
   }
+  // A word seen in lower case anywhere ("master key", "king crab") is a common word, not a name.
+  const lowerWords = new Set(plain(texts.join(' ')).match(/\b[a-z]{2,}\b/g));
   for (const text of texts) {
-    for (const m of plain(text).matchAll(TITLE_NAME)) {
+    // Sound notes like "[Master Fire casts]" are not speech about a person.
+    const spoken = plain(text).replace(/\[[^\]]*\]|\([^)]*\)/g, ' ');
+    for (const m of spoken.matchAll(TITLE_NAME)) {
+      if (lowerWords.has((m[2] as string).toLowerCase())) continue;
       const name = add(m[2] as string);
       if (!name) continue;
       const score = found.get(name) as { male: number; female: number };

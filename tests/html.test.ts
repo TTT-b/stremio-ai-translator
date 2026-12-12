@@ -337,7 +337,7 @@ describe('setup wizard start', () => {
     });
     expect(html).toMatch(/id="wizard" class="hidden/);
     expect(html).toMatch(/id="dash" class="flex/);
-    expect(html).toContain('הכול מוכן');
+    expect(html).toContain('id="nx-box"');
   });
 });
 
