@@ -27,10 +27,12 @@ export const RELEASE_NOTES: Record<string, Record<NotesLang, ReleaseNote[]>> = {
       {
         title: 'Next episode, only if you want it',
         text: 'When an episode is done, the card asks "Translate episode N now too?". Pick Yes, Not now, or Don\'t offer again. You can change this any time in Settings, Translation, Next episode: Ask me, Automatic or Off.',
+        show: 'nextOffer',
       },
       {
         title: 'A card that tidies itself',
         text: 'A small ✕ clears the main card, and it clears itself after 5 quiet minutes. Errors and anything still running are never hidden.',
+        show: 'clearCard',
       },
       {
         title: 'Saving a video is safer',
@@ -39,6 +41,7 @@ export const RELEASE_NOTES: Record<string, Record<NotesLang, ReleaseNote[]>> = {
       {
         title: 'Clearer buttons and hints',
         text: 'The sound check has its own Stop check button, right next to its progress bar (the subtitle stays as it is). The labels on the card, such as From cache or OpenSubtitles, now explain themselves when you hover over them.',
+        show: 'stopCheck',
       },
       {
         title: 'More even names',
@@ -53,10 +56,12 @@ export const RELEASE_NOTES: Record<string, Record<NotesLang, ReleaseNote[]>> = {
       {
         title: 'הפרק הבא, רק אם בא לך',
         text: 'כשפרק מסתיים, הכרטיס שואל "לתרגם עכשיו גם את פרק N?". אפשר לענות כן, לא עכשיו, או אל תציע לי שוב. אפשר לשנות בכל רגע בהגדרות, תרגום, הפרק הבא: לשאול אותי, אוטומטי או כבוי.',
+        show: 'nextOffer',
       },
       {
         title: 'כרטיס שמסדר את עצמו',
         text: 'כפתור ✕ קטן מנקה את הכרטיס הראשי, והוא מתנקה לבד אחרי 5 דקות של שקט. שגיאות ומשהו שעדיין רץ לא מוסתרים לעולם.',
+        show: 'clearCard',
       },
       {
         title: 'שמירת סרטון בטוחה יותר',
@@ -65,6 +70,7 @@ export const RELEASE_NOTES: Record<string, Record<NotesLang, ReleaseNote[]>> = {
       {
         title: 'כפתורים והסברים ברורים יותר',
         text: 'לבדיקת הסאונד יש כפתור משלה, "עצור בדיקה", ממש ליד סרגל ההתקדמות (הכתובית נשארת כמו שהיא). התגיות בכרטיס, כמו "מהמטמון" או OpenSubtitles, מסבירות את עצמן עכשיו כשמרחפים מעליהן.',
+        show: 'stopCheck',
       },
       {
         title: 'שמות עקביים יותר',

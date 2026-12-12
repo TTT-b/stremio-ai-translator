@@ -12,5 +12,8 @@ export const NEWS_TARGETS: Record<string, NewsTarget> = {
   selftest: { selector: '[data-check-row="selftest"]' },
   stremio: { selector: '[data-check-row="stremio"]' },
   askToggle: { selector: '#q-ask-box' },
+  nextOffer: { selector: '#nx-yes', reveal: true },
+  clearCard: { selector: '#st-clear-btn', reveal: true },
+  stopCheck: { selector: '#st-sync-stop', reveal: true },
   tryAnother: { selector: '#st-try-another', reveal: true },
 };
