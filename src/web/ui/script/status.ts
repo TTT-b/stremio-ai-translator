@@ -186,11 +186,11 @@ $('st-clear-btn').addEventListener('click', () => {
 const renderCard = (r, p, dl, bs) => {
   const ne = r.nextEpisode;
   // Settings follows the server (for example after "don't offer again"), only when the server's value changed.
-  if (r.nextMode !== lastNextMode) { lastNextMode = r.nextMode; if (typeof showNextMode === 'function' && r.nextMode) showNextMode(r.nextMode); }
+  if (r.nextMode !== lastNextMode) { lastNextMode = r.nextMode; if (r.nextMode) showNextMode(r.nextMode); }
   const open = !!ne && (ne.state === 'offer' || ne.state === 'working' || ne.state === 'failed');
   // A failure (or a retry waiting) is never hidden by clearing the card.
   const failing = r.state === 'error' || (r.autoRetryInSec !== null && r.autoRetryInSec !== undefined);
-  const busy = r.running > 0 || r.paused || !!bs || !!r.exactComing || open || failing || (r.queue || []).length > 0;
+  const busy = r.running > 0 || (r.paused && (r.queue || []).length > 0) || !!bs || !!r.exactComing || open || failing || (r.queue || []).length > 0;
   cardKey = (r.lastRequest ? r.lastRequest.at : 0) + '|' + (p ? p.total + ':' + p.done : '') + '|' + (ne ? ne.state + ne.episode : '');
   if (cardKey !== seenKey) { seenKey = cardKey; lastChangeAt = Date.now(); }
   // While something is going on (a sound check, a retry...) the card is not "old": the 5 quiet minutes

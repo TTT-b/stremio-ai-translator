@@ -1,5 +1,13 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { stripOverrideTags } from '../subtitles/parse';
 import { basename, dirname, extname, isAbsolute, join } from 'node:path';
@@ -377,6 +385,37 @@ export interface MuxRequest {
   onProgress?: (p: MuxProgress) => void;
 }
 
+const STALE_TEMP_MS = 60 * 60_000;
+
+/** A copy that was cut off by a crash or a closed app leaves a big ".ttt-sub-*" file: old ones are removed. */
+function removeStaleTempFiles(folder: string): void {
+  try {
+    for (const name of readdirSync(folder)) {
+      if (!/^\.ttt-sub-\d+-\d+\.(mkv|mp4)$/.test(name)) continue;
+      const file = join(folder, name);
+      if (Date.now() - statSync(file).mtimeMs > STALE_TEMP_MS) rmSync(file, { force: true });
+    }
+  } catch {
+    /* a folder that cannot be listed just keeps its files */
+  }
+}
+
+/**
+ * The SRT goes next to the video so any player can use it too. An SRT that is already there is the
+ * user's: it is never replaced (the new one gets "(2)" in its name instead), and a failure
+ * here never fails a video that was saved.
+ */
+function saveSrtNextTo(target: string, srt: string): void {
+  try {
+    const base = target.replace(/\.(mkv|mp4)$/i, '');
+    let candidate = `${base}.srt`;
+    for (let n = 2; existsSync(candidate) && n < 50; n++) candidate = `${base} (${n}).srt`;
+    if (!existsSync(candidate)) writeFileSync(candidate, srt, 'utf8');
+  } catch {
+    /* the video is saved; the loose SRT is only a bonus */
+  }
+}
+
 /** Writes the copy and returns its path. A half-written file is removed when something fails. */
 export async function muxSubtitle(req: MuxRequest): Promise<string> {
   const video = req.url ? checkLocalUrl(req.url) : checkVideoPath(req.video);
@@ -387,9 +426,9 @@ export async function muxSubtitle(req: MuxRequest): Promise<string> {
     ? checkOutputPath(req.output)
     : outputPathFor(video, req.language, existsSync, req.format ?? 'mkv');
   const format = formatOf(output);
-  const replacing = existsSync(output);
   // ffmpeg never overwrites, so it writes to a temporary sibling that replaces the target only on success.
   const target = output;
+  removeStaleTempFiles(dirname(target));
   const written = join(dirname(target), `.ttt-sub-${process.pid}-${Date.now()}${extname(target)}`);
   const dir = mkdtempSync(join(tmpdir(), 'ai-sub-mux-'));
   const srtFile = join(dir, 'subtitle.srt');
@@ -429,10 +468,15 @@ export async function muxSubtitle(req: MuxRequest): Promise<string> {
         );
       }
     }
-    renameSync(written, target);
-    // The SRT goes next to it with the same name, so any player can use it too.
-    const srtOut = target.replace(/\.(mkv|mp4)$/i, '.srt');
-    if (replacing || !existsSync(srtOut)) writeFileSync(srtOut, srt, 'utf8');
+    try {
+      renameSync(written, target);
+    } catch {
+      throw new MuxError(
+        'FAILED',
+        'The video could not be saved. If a player has the file open, close it and try again.',
+      );
+    }
+    saveSrtNextTo(target, srt);
     return target;
   } catch (err) {
     rmSync(written, { force: true });

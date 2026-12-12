@@ -28,9 +28,24 @@ export class NextOffer {
     return this.current?.spec ?? null;
   }
 
+  /** Episodes the user said "not now" to: they are not asked about again until the app restarts. */
+  private declined = new Set<string>();
+
   /** Open the question about `spec`, made while the episode with key `fromKey` was the one watched. */
   open(spec: JobSpec, title: string, fromKey: string): void {
+    if (this.declined.has(videoKey(spec))) return;
     this.current = { spec, title, accepted: false, fromKey };
+  }
+
+  /** "Not now": forget the question and do not ask about this episode again. */
+  decline(): void {
+    if (this.current && !this.current.accepted) this.declined.add(videoKey(this.current.spec));
+    this.current = null;
+  }
+
+  /** Has an accepted offer (so a retry has something to retry)? */
+  accepted(): boolean {
+    return !!this.current?.accepted;
   }
 
   /**

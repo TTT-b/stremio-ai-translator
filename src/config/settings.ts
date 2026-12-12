@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { z } from 'zod';
 import type { Config } from './env';
@@ -64,6 +64,16 @@ export function readSettings(path = DEFAULT_SETTINGS_PATH): Settings {
     return parsed.success ? parsed.data : {};
   } catch {
     return {};
+  }
+}
+
+/** False when a settings file exists but cannot be read (damaged or invalid): it must not be rewritten. */
+export function settingsFileReadable(path = DEFAULT_SETTINGS_PATH): boolean {
+  if (!existsSync(path)) return true;
+  try {
+    return settingsSchema.safeParse(JSON.parse(readFileSync(path, 'utf8'))).success;
+  } catch {
+    return false;
   }
 }
 

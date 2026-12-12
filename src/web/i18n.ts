@@ -211,8 +211,8 @@ const S = {
   },
   nextOfferQ: { he: 'לתרגם עכשיו גם את פרק {n}?', en: 'Translate episode {n} now too?' },
   nextOfferText: {
-    he: 'הוא יהיה מוכן עד שתפתח אותו.',
-    en: 'It will be ready by the time you open it.',
+    he: 'בדרך כלל הוא יהיה מוכן עד שתפתח אותו.',
+    en: 'It is usually ready by the time you open it.',
   },
   nextOfferCost: {
     he: 'זה ייקח תרגום אחד מהמכסה, גם אם בסוף לא תראה אותו.',

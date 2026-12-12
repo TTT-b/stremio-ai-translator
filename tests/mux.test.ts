@@ -185,6 +185,23 @@ describe('muxSubtitle', () => {
     expect(runs).toBe(1);
   });
 
+  it('never replaces an SRT that is already next to the video (the new one gets (2) in its name)', async () => {
+    const file = video();
+    const mine = file.replace('.mp4', '.heb.srt');
+    writeFileSync(mine, 'my own subtitle');
+    const out = await muxSubtitle({
+      ffmpeg: 'ffmpeg',
+      video: file,
+      srt: 'new translation',
+      language: 'he',
+      probe: async () => ({}),
+      run: async (_f, args) => writeFileSync(args.at(-1) as string, 'muxed'),
+    });
+    expect(out.endsWith('Movie.heb.mkv')).toBe(true);
+    expect(readFileSync(mine, 'utf8')).toBe('my own subtitle');
+    expect(readFileSync(out.replace(/\.mkv$/, ' (2).srt'), 'utf8')).toContain('new translation');
+  });
+
   it('keeps a file the user chose to replace when ffmpeg fails', async () => {
     const file = video();
     const target = join(tmp(), 'Chosen.mkv');

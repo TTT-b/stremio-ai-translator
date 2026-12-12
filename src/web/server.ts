@@ -30,6 +30,7 @@ import {
   effectiveConfig,
   parseSettingsUpdate,
   readSettings,
+  settingsFileReadable,
   writeSettings,
   type Settings,
 } from '../config/settings';
@@ -401,6 +402,9 @@ export function createApp(deps: ServerDeps): express.Express {
         ...(update.aiModels ? { aiModels: { ...current.aiModels, ...update.aiModels } } : {}),
       };
       writeSettings(merged, deps.settingsPath);
+      // A question about the next episode belongs to the setting it was asked under.
+      if (update.nextEpisode !== undefined || update.translationMode !== undefined)
+        jobs.clearNext();
       logger.info({ stage: 'CONFIG', ...merged }, 'settings saved');
       res.json({ ok: true });
     } catch {
@@ -548,8 +552,14 @@ export function createApp(deps: ServerDeps): express.Express {
     }
     const done =
       action === 'accept' ? jobs.acceptNext() : action === 'retry' ? jobs.retryNext() : true;
-    if (action === 'decline' || action === 'dismiss') jobs.clearNext();
+    if (action === 'decline') jobs.declineNext();
+    if (action === 'dismiss') jobs.clearNext();
     if (never && ((action === 'accept' && done) || action === 'decline')) {
+      if (!settingsFileReadable(deps.settingsPath)) {
+        // Never rewrite a settings file that could not be read: it would erase everything in it.
+        res.status(500).json({ ok: false, message: 'The settings file could not be read.' });
+        return;
+      }
       try {
         writeSettings(
           { ...readSettings(deps.settingsPath), nextEpisode: 'off' },
@@ -578,7 +588,6 @@ export function createApp(deps: ServerDeps): express.Express {
     res.json({ ok: action !== 'none', action });
   });
 
-  // "Sync by sound": listen to the video of the latest subtitle and move it onto the speech.
   // Skip / Cancel after the subtitle was delivered: Skip ends only the search inside the video,
   // Cancel ends that and the sound check too.
   app.post('/api/background/skip', (_req, res) => {

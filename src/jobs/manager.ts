@@ -726,15 +726,20 @@ export class JobManager {
     return v?.state === 'offer' && !this.offerAllowed() ? null : v;
   }
 
-  /** The user said no, or closed the answer: forget the question. */
+  /** The user closed the answer, or a setting changed: forget the question. */
   clearNext(): void {
     this.nextOffer.clear();
+  }
+
+  /** The user said "not now": forget the question and do not ask about that episode again. */
+  declineNext(): void {
+    this.nextOffer.decline();
   }
 
   /** Try again after the next episode failed. */
   retryNext(): boolean {
     const spec = this.nextOffer.spec();
-    if (!spec) return false;
+    if (!spec || !this.nextOffer.accepted()) return false;
     this.ensure(spec, false, true);
     return true;
   }

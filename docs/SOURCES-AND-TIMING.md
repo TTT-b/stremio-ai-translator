@@ -126,7 +126,7 @@ Everything here is saved at once and is meant for trying things:
   with the playback for the connection. Subtitle files shipped beside the video are still read. When
   the speed is not reported nothing is skipped. Look for `reading the tracks inside the video would
 take too long` in the log.
-- **Season packs from SubDL** and **Next episode** (packs on by default; the next episode is only offered, Settings > Translation > Next episode: Ask me / Automatic / Off).
+- **Season packs from SubDL** (on by default). **Next episode** is no longer a developer setting: it is in Settings > Translation > Next episode (Ask me / Automatic / Off).
 - **Always translate from English with the AI** (off by default). Normally a ready subtitle in your
   language from any source is used as it is, with no AI work; this makes the app prefer an English
   subtitle and translate it, so the translation itself can be tried and compared.

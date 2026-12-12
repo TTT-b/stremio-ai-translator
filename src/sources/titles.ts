@@ -150,12 +150,20 @@ export async function cinemetaHasEpisode(
       `https://v3-cinemeta.strem.io/meta/series/${encodeURIComponent(imdbId)}.json`,
       { Accept: 'application/json' },
       f,
-    )) as { meta?: { videos?: { season?: unknown; episode?: unknown; number?: unknown }[] } };
+    )) as {
+      meta?: {
+        videos?: { season?: unknown; episode?: unknown; number?: unknown; released?: unknown }[];
+      };
+    };
     const videos = json.meta?.videos;
     if (!Array.isArray(videos) || videos.length === 0) return undefined;
-    return videos.some(
+    const found = videos.find(
       (x) => x.season === season && (x.episode === episode || x.number === episode),
     );
+    if (!found) return false;
+    // An episode that has not aired yet has nothing to translate.
+    const aired = typeof found.released === 'string' ? Date.parse(found.released) : NaN;
+    return !(Number.isFinite(aired) && aired > Date.now());
   } catch {
     return undefined;
   }

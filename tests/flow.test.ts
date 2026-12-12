@@ -2737,7 +2737,7 @@ ${tag}
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nextEpisode: 'ask' }),
       });
-      expect((await nextOf(current))?.state).toBe('offer');
+      expect(await nextOf(current)).toBeNull(); // the old question is gone for good, not brought back
       await current.get(await subUrl(current, episodePath(1, 9))); // another episode
       expect(await waitFor(async () => (await nextOf(current!))?.episode === 10)).toBe(true);
     });
@@ -2748,6 +2748,9 @@ ${tag}
       await waitFor(async () => (await nextOf(current!))?.state === 'offer');
       await answer(current, 'decline');
       expect(await nextOf(current)).toBeNull();
+      await current.get(await subUrl(current, episodePath(1, 3))); // the same episode run again
+      await new Promise((r) => setTimeout(r, 300));
+      expect(await nextOf(current)).toBeNull(); // "not now" is remembered
       await current.get(await subUrl(current, episodePath(1, 6)));
       expect(await waitFor(async () => (await nextOf(current!))?.state === 'offer')).toBe(true);
       await answer(current, 'decline', { never: true });
