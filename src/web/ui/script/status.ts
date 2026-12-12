@@ -289,10 +289,10 @@ const refreshStatus = async () => {
     const CHIP_BASE = 'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold ';
     const sc = dl && SRC_CHIPS[dl.source];
     $('st-chip-src').classList.toggle('hidden', !sc);
-    if (sc) { $('st-chip-src').className = CHIP_BASE + sc[1]; $('st-chip-src').innerHTML = ICON_WORLD + '<span>' + sc[0] + '</span>'; }
+    if (sc) { $('st-chip-src').className = CHIP_BASE + sc[1]; $('st-chip-src').innerHTML = ICON_WORLD + '<span>' + sc[0] + '</span>'; $('st-chip-src').title = dl.source === 'video' ? T.chipTipVideo : f(T.chipTipSrc, {n: sc[0]}); }
     const viaChip = dl && (dl.via === 'cache' ? [T.chipCache, ICON_DB, 'border-amber-500/40 text-amber-300'] : dl.via === 'translated' ? [T.chipNew, ICON_LANG, 'border-warm-ok/40 text-warm-ok'] : dl.via === 'direct' ? [T.chipDirect, ICON_LANG, 'border-warm-ln text-warm-mu'] : null);
     $('st-chip-via').classList.toggle('hidden', !viaChip);
-    if (viaChip) { $('st-chip-via').className = CHIP_BASE + viaChip[2]; $('st-chip-via').innerHTML = viaChip[1] + '<span>' + viaChip[0] + '</span>'; }
+    if (viaChip) { $('st-chip-via').className = CHIP_BASE + viaChip[2]; $('st-chip-via').innerHTML = viaChip[1] + '<span>' + viaChip[0] + '</span>'; $('st-chip-via').title = dl.via === 'cache' ? T.chipTipCache : dl.via === 'translated' ? T.chipTipNew : T.chipTipDirect; }
     $('st-chips').classList.toggle('hidden', !dl);
     $('st-chips').classList.toggle('flex', !!dl);
     const syncBox = $('st-sync');

@@ -789,6 +789,26 @@ const S = {
   chipSrcSubdl: { he: 'SubDL', en: 'SubDL' },
   chipSrcJimaku: { he: 'Jimaku', en: 'Jimaku' },
   chipSrcVideo: { he: 'מתוך הסרטון', en: 'From the video' },
+  chipTipSrc: {
+    he: 'הכתובית המקורית (לפני התרגום) נלקחה מ-{n}.',
+    en: 'The original subtitle (before translation) came from {n}.',
+  },
+  chipTipVideo: {
+    he: 'הכתובית נלקחה מתוך קובץ הסרטון עצמו, ולכן התזמון שלה מדויק.',
+    en: 'The subtitle was taken from the video file itself, so its timing is exact.',
+  },
+  chipTipCache: {
+    he: 'הכתובית כבר תורגמה בעבר ונשמרה אצלך, לכן נמסרה מיד ובלי עלות.',
+    en: 'This subtitle was translated before and saved on your computer, so it was handed over at once at no cost.',
+  },
+  chipTipNew: {
+    he: 'הכתובית תורגמה עכשיו, וזה השתמש בתרגום אחד מהמכסה.',
+    en: 'This subtitle was translated just now, using one translation from your quota.',
+  },
+  chipTipDirect: {
+    he: 'נמצאה כתובית מוכנה בשפה שלך, בלי צורך בתרגום.',
+    en: 'A ready subtitle in your language was found, so no translation was needed.',
+  },
   syncMoved: {
     he: 'הסנכרון הסתיים: {name}. הכתובית הוזזה כדי להתאים לקול. בחר שוב את הכתובית ב-Stremio.',
     en: 'Sync done: {name}. The subtitle was moved to match the sound. Select the subtitle again in Stremio.',
