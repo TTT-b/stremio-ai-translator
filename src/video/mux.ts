@@ -405,9 +405,12 @@ function removeStaleTempFiles(folder: string): void {
  * user's: it is never replaced (the new one gets "(2)" in its name instead), and a failure
  * here never fails a video that was saved.
  */
-function saveSrtNextTo(target: string, srt: string): void {
+function saveSrtNextTo(target: string, language: string, srt: string, replacing: boolean): void {
   try {
     const base = target.replace(/\.(mkv|mp4)$/i, '');
+    // Our own earlier copy (the name carries the language tag) is refreshed when its video is replaced.
+    if (replacing && base.endsWith(`.${languageCode3(language)}`))
+      return writeFileSync(`${base}.srt`, srt, 'utf8');
     let candidate = `${base}.srt`;
     for (let n = 2; existsSync(candidate) && n < 50; n++) candidate = `${base} (${n}).srt`;
     if (!existsSync(candidate)) writeFileSync(candidate, srt, 'utf8');
@@ -428,6 +431,7 @@ export async function muxSubtitle(req: MuxRequest): Promise<string> {
   const format = formatOf(output);
   // ffmpeg never overwrites, so it writes to a temporary sibling that replaces the target only on success.
   const target = output;
+  const replacing = existsSync(output);
   removeStaleTempFiles(dirname(target));
   const written = join(dirname(target), `.ttt-sub-${process.pid}-${Date.now()}${extname(target)}`);
   const dir = mkdtempSync(join(tmpdir(), 'ai-sub-mux-'));
@@ -476,7 +480,7 @@ export async function muxSubtitle(req: MuxRequest): Promise<string> {
         'The video could not be saved. If a player has the file open, close it and try again.',
       );
     }
-    saveSrtNextTo(target, srt);
+    saveSrtNextTo(target, req.language, srt, replacing);
     return target;
   } catch (err) {
     rmSync(written, { force: true });

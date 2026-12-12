@@ -394,16 +394,21 @@ export function createApp(deps: ServerDeps): express.Express {
   app.post('/api/settings', (req, res) => {
     try {
       const update = parseSettingsUpdate(req.body);
-      const current = readSettings(deps.settingsPath);
+      const saved = readSettings(deps.settingsPath);
+      const before = current();
       const merged: Settings = {
-        ...current,
+        ...saved,
         ...update,
         // The model pick is stored per provider: keep the other providers' picks.
-        ...(update.aiModels ? { aiModels: { ...current.aiModels, ...update.aiModels } } : {}),
+        ...(update.aiModels ? { aiModels: { ...saved.aiModels, ...update.aiModels } } : {}),
       };
       writeSettings(merged, deps.settingsPath);
       // A question about the next episode belongs to the setting it was asked under.
-      if (update.nextEpisode !== undefined || update.translationMode !== undefined)
+      // (only when the value really changes: every save of the drawer sends both)
+      if (
+        (update.nextEpisode !== undefined && update.nextEpisode !== before.nextEpisode) ||
+        (update.translationMode !== undefined && update.translationMode !== before.translationMode)
+      )
         jobs.clearNext();
       logger.info({ stage: 'CONFIG', ...merged }, 'settings saved');
       res.json({ ok: true });
@@ -548,6 +553,10 @@ export function createApp(deps: ServerDeps): express.Express {
     const never = (req.body as { never?: unknown } | undefined)?.never === true;
     if (action !== 'accept' && action !== 'decline' && action !== 'retry' && action !== 'dismiss') {
       res.status(400).json({ ok: false, message: 'Invalid request.' });
+      return;
+    }
+    if (never && action === 'accept' && !settingsFileReadable(deps.settingsPath)) {
+      res.status(500).json({ ok: false, message: 'The settings file could not be read.' });
       return;
     }
     const done =

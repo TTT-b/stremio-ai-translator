@@ -2729,6 +2729,12 @@ ${tag}
       await fetch(current.base + '/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nextEpisode: 'ask', translationMode: 'auto' }), // a save that changes nothing about it
+      });
+      expect((await nextOf(current))?.state).toBe('offer'); // the open question stays
+      await fetch(current.base + '/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nextEpisode: 'off' }),
       });
       expect(await nextOf(current)).toBeNull(); // the setting changed: no question
