@@ -215,10 +215,6 @@ const S = {
     en: 'Not available while the switch above is on. Turn it off to use this option.',
   },
   nextOfferQ: { he: 'לתרגם עכשיו גם את פרק {n}?', en: 'Translate episode {n} now too?' },
-  nextOfferText: {
-    he: 'בדרך כלל הוא יהיה מוכן עד שתפתח אותו.',
-    en: 'It is usually ready by the time you open it.',
-  },
   nextOfferCost: {
     he: 'זה ייקח תרגום אחד מהמכסה, גם אם בסוף לא תראה אותו.',
     en: 'It uses one translation from the quota, even if you end up not watching it.',

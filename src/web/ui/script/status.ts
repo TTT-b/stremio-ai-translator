@@ -164,19 +164,20 @@ let lastNextMode = '';
 let nextNote = null; // a short answer under the card: {text, link, until}
 const setVisible = (id, on, flex) => { $(id).classList.toggle('hidden', !on); if (flex) $(id).classList.toggle('flex', on); };
 const nextAnswer = async (action, never) => {
-  for (const id of ['nx-yes', 'nx-no', 'nx-retry', 'nx-close']) $(id).disabled = true;
+  for (const id of ['nx-yes', 'nx-no', 'nx-never', 'nx-retry', 'nx-close']) $(id).disabled = true;
   try { await post('/api/next/' + action, {never: !!never}); } catch { /* shown on the next refresh */ }
-  for (const id of ['nx-yes', 'nx-no', 'nx-retry', 'nx-close']) $(id).disabled = false;
+  for (const id of ['nx-yes', 'nx-no', 'nx-never', 'nx-retry', 'nx-close']) $(id).disabled = false;
   refreshStatus();
 };
-$('nx-yes').addEventListener('click', () => {
-  if ($('nx-never').checked) nextNote = {text: T.nextDeclinedNever, link: true, until: Date.now() + NEXT_NOTE_MS};
-  nextAnswer('accept', $('nx-never').checked);
-});
+$('nx-yes').addEventListener('click', () => nextAnswer('accept', false));
 $('nx-no').addEventListener('click', () => {
-  const never = $('nx-never').checked;
-  nextNote = {text: never ? T.nextDeclinedNever : T.nextDeclined, link: never, until: Date.now() + NEXT_NOTE_MS};
-  nextAnswer('decline', never);
+  nextNote = {text: T.nextDeclined, link: false, until: Date.now() + NEXT_NOTE_MS};
+  nextAnswer('decline', false);
+});
+// "Don't offer again" is a third answer: not now, and the setting goes to Off.
+$('nx-never').addEventListener('click', () => {
+  nextNote = {text: T.nextDeclinedNever, link: true, until: Date.now() + NEXT_NOTE_MS};
+  nextAnswer('decline', true);
 });
 $('nx-retry').addEventListener('click', () => nextAnswer('retry'));
 $('nx-close').addEventListener('click', () => nextAnswer('dismiss'));
@@ -234,7 +235,6 @@ const renderCard = (r, p, dl, bs) => {
   else if (!empty && nextNote && Date.now() < nextNote.until) { info = nextNote.text; link = nextNote.link; }
   if (showOffer) $('nx-q').textContent = f(T.nextOfferQ, {n: ne.episode});
   if (showFail) $('nx-fail-q').textContent = f(T.nextFailQ, {n: ne.episode});
-  if (!showOffer) $('nx-never').checked = false;
   setVisible('nx-offer', showOffer, true);
   setVisible('nx-fail', showFail, true);
   setVisible('nx-info', !!info && !showOffer && !showFail, true);
