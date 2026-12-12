@@ -18,6 +18,52 @@ export interface WhatsNew {
 
 /** Bundled with the app so the popup works offline. Add an entry (both languages) for every release. */
 export const RELEASE_NOTES: Record<string, Record<NotesLang, ReleaseNote[]>> = {
+  '2.1.3': {
+    en: [
+      {
+        summary:
+          "The app now offers to translate the next episode, the main card tidies itself up, and saving a video keeps the video's own subtitles.",
+      },
+      {
+        title: 'Next episode, only if you want it',
+        text: 'When an episode is done, the card asks "Translate episode N now too?". Pick Yes, Not now, or Don\'t offer again. You can change this any time in Settings, Translation, Next episode: Ask me, Automatic or Off.',
+      },
+      {
+        title: 'A card that tidies itself',
+        text: 'A small ✕ clears the main card, and it clears itself after 5 quiet minutes. Errors and anything still running are never hidden.',
+      },
+      {
+        title: 'Saving a video is safer',
+        text: "The video's own subtitle tracks are kept, and the new one is first and named TTT Sub. An SRT you already have next to the video is never replaced. Cancel really stops the save.",
+      },
+      {
+        title: 'More even names',
+        text: 'For long files, the app first makes a short list of names, so a name is spelled the same way all through the episode.',
+      },
+    ],
+    he: [
+      {
+        summary:
+          'התוכנה מציעה עכשיו לתרגם את הפרק הבא, הכרטיס הראשי מתנקה לבד, ושמירת סרטון שומרת את הכתוביות שכבר יש בו.',
+      },
+      {
+        title: 'הפרק הבא, רק אם בא לך',
+        text: 'כשפרק מסתיים, הכרטיס שואל "לתרגם עכשיו גם את פרק N?". אפשר לענות כן, לא עכשיו, או אל תציע לי שוב. אפשר לשנות בכל רגע בהגדרות, תרגום, הפרק הבא: לשאול אותי, אוטומטי או כבוי.',
+      },
+      {
+        title: 'כרטיס שמסדר את עצמו',
+        text: 'כפתור ✕ קטן מנקה את הכרטיס הראשי, והוא מתנקה לבד אחרי 5 דקות של שקט. שגיאות ומשהו שעדיין רץ לא מוסתרים לעולם.',
+      },
+      {
+        title: 'שמירת סרטון בטוחה יותר',
+        text: 'הכתוביות שכבר יש בסרטון נשמרות, והחדשה באה ראשונה ונקראת TTT Sub. קובץ SRT שכבר יש לך ליד הסרטון לא מוחלף. ביטול באמת עוצר את השמירה.',
+      },
+      {
+        title: 'שמות עקביים יותר',
+        text: 'בקבצים ארוכים התוכנה מכינה קודם רשימה קצרה של שמות, כדי ששם ייכתב באותו אופן לאורך כל הפרק.',
+      },
+    ],
+  },
   '2.1.2': {
     en: [
       {
